@@ -1,0 +1,32 @@
+# build outputs
+build/
+plugin-build/
+*.apk
+*.idsig
+*.apks
+*.aab
+
+# signing material
+*.keystore
+*.jks
+*.pem
+*.p12
+*.der
+
+# dependencies
+node_modules/
+__pycache__/
+*.pyc
+
+# local configuration
+.env
+.env.*
+data/
+logs/
+*.log
+
+# editor / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
