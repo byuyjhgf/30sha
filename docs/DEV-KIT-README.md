@@ -1,10 +1,10 @@
-# 无名杀 v5 开发工具包
+# 无名杀 v9 开发工具包
 
-本包用于在服务器/另一台构建机上继续维护 v5，不需要重新打普通功能 APK。
+本包用于在服务器/另一台构建机上继续维护 v9，不需要重新打普通功能 APK。
 
 ## 签名文件（私钥，严禁外传）
-- `keys/noname.keystore`：宿主 APK 签名，alias `noname`，密码 `noname2026`
-- `keys/plugin.keystore`：插件签名，alias `plugin`，密码 `plugin2026`
+- `keys/noname.keystore`：宿主 APK 签名，alias `noname`，密码请通过私有渠道配置（不要写入仓库）
+- `keys/plugin.keystore`：插件签名，alias `plugin`，密码请通过私有渠道配置（不要写入仓库）
 - `keys/plugin-cert.der`：插件证书 DER，对应宿主内置 pin
   `8ae5b012f9f8a26a5f2a1b54991d556fef0496852ab7121ee45cb8665a810373`
 - 宿主证书 SHA-256：`ed0c9244dd1dbf7b89d47c355d5cf04a5673b85099a8ef2014f72674e60e625a`
@@ -32,4 +32,4 @@
 - 全量 `assets/web` 游戏资源（约 1.9GB）未放入本包；构建完整 APK 时需从现有 APK 或线上资源目录补齐。
 
 ## 安全要求
-本包包含两个签名私钥。只放在服务器私有目录，目录权限 700、文件权限 600；不要放到 Web 根目录，不要上传到公开网盘或公开仓库。
+本包不包含签名私钥。私钥只放在服务器私有目录，目录权限 700、文件权限 600；不要放到 Web 根目录，不要上传到公开网盘或公开仓库。构建时用环境变量 `NONAME_KS_PASS` 提供签名密码。
