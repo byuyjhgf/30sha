@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>无名杀 · 稳定壳 v8</title>
+<style>
+  :root{
+    --bg:#0b0d12; --line:rgba(255,255,255,.14); --txt:#eef2f7; --dim:#98a3b3;
+    --mint:#7ee0c3; --blue:#79b8ff; --warn:#ffcf7a; --bad:#ff9c9c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(121,184,255,.18), transparent 60%),
+      radial-gradient(820px 520px at 92% 12%, rgba(126,224,195,.14), transparent 62%),
+      radial-gradient(700px 600px at 50% 115%, rgba(126,224,195,.08), transparent 60%),
+      var(--bg);
+    color:var(--txt);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Droid Sans Fallback","Noto Sans CJK SC",sans-serif;
+    overflow:hidden;
+  }
+  .wrap{height:100%;display:flex;padding:0;margin:0}
+  .main-card{
+    flex:1 1 auto;min-height:100%;width:100%;display:flex;flex-direction:column;justify-content:center;
+    padding:24px 20px;
+    padding-top:max(24px,env(safe-area-inset-top));
+    padding-bottom:max(24px,env(safe-area-inset-bottom));
+    background:linear-gradient(160deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
+    overflow-y:auto;
+  }
+  .main-card>*{width:100%;max-width:520px;margin-left:auto;margin-right:auto}
+  .card-title{display:flex;align-items:center;gap:9px;font-size:16px;font-weight:800;letter-spacing:.06em}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 5px rgba(126,224,195,.10);flex:0 0 auto}
+  .dot.busy{background:var(--blue);animation:pulse 1.2s ease-in-out infinite}
+  .dot.bad{background:var(--bad);box-shadow:0 0 0 5px rgba(255,156,156,.10)}
+  @keyframes pulse{0%,100%{opacity:.45;transform:scale(.9)}50%{opacity:1;transform:scale(1.08)}}
+  .status-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-top:13px}
+  .status-row .k{font-size:11px;color:var(--dim);letter-spacing:.08em;flex:0 0 auto;padding-top:2px}
+  .status-row .v{font-size:12px;color:var(--txt);text-align:right;max-width:76%;word-break:break-all}
+  .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:16px}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--blue));transition:width .2s}
+  .bar-meta{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;color:var(--dim);margin-top:7px}
+  .bar-meta>span:first-child{flex:1;min-width:0}
+  .actions{display:flex;gap:10px;margin-top:16px}
+  .btn{flex:1;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);
+    color:var(--txt);font-size:14px;font-weight:700;padding:13px 10px;text-align:center;transition:opacity .15s,transform .1s}
+  .btn.primary{background:linear-gradient(135deg,rgba(126,224,195,.92),rgba(121,184,255,.92));color:#081018;border:0}
+  .btn:active{transform:scale(.98)}
+  .btn:disabled{opacity:.38;transform:none}
+  .offline-pill{display:none;margin-top:14px;padding:10px 13px;border-radius:14px;border:1px solid rgba(255,207,122,.28);
+    background:rgba(255,207,122,.08);color:var(--warn);font-size:12px}
+  @media (max-height:640px){.actions{margin-top:12px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="main-card">
+    <div class="card-title"><span class="dot busy" id="dot"></span><span id="card-title">正在准备云更新</span></div>
+    <div class="status-row"><span class="k">本地资源</span><span class="v" id="res-status">正在读取…</span></div>
+    <div class="status-row"><span class="k">云端清单</span><span class="v" id="upd-status">等待连接</span></div>
+    <div class="bar"><i id="bar-i"></i></div>
+    <div class="bar-meta"><span id="upd-detail">更新页不加载游戏资源，避免旧缓存占住文件。</span><span id="pct">0%</span></div>
+    <div class="actions">
+      <button class="btn" id="check-btn" type="button" onclick="checkUpdate()">重新检查</button>
+      <button class="btn primary" id="enter-btn" type="button" onclick="enterGame()" disabled>检查中…</button>
+    </div>
+    <div class="offline-pill" id="offline-pill">当前无网络：无法检查云端更新，可先用内置资源离线进入。</div>
+  </section>
+</div>
+
+<script>
+  var state = { offline:false, updating:false, ready:false, checked:false, failed:false, shell:false };
+  function $(id){ return document.getElementById(id); }
+  function bridge(){ try { return window.Android || null; } catch(e){ return null; } }
+  function setDot(cls){ var d=$("dot"); if(d){ d.className="dot"+(cls?" "+cls:""); } }
+  function setButton(label, enabled){
+    var b=$("enter-btn"); if(!b) return;
+    b.textContent=label; b.disabled=!enabled;
+  }
+  function paint(s){
+    s = s || {};
+    if (s.offline !== undefined) state.offline=!!s.offline;
+    if (s.updating !== undefined) state.updating=!!s.updating;
+    if (s.shell !== undefined) state.shell=!!s.shell;
+    if (s.updateStatus) $("upd-status").textContent=s.updateStatus;
+    if (s.resStatus) $("res-status").textContent=s.resStatus;
+    var p = typeof s.progress==="number" ? Math.max(0,Math.min(100,s.progress)) : 0;
+    $("bar-i").style.width=p+"%";
+    $("pct").textContent=Math.round(p)+"%";
+    $("offline-pill").style.display=state.offline ? "block" : "none";
+
+    if (state.shell) {
+      state.ready=true; state.updating=false; state.checked=true; state.failed=false;
+      setDot("");
+      $("card-title").textContent="稳定壳测试版";
+      $("upd-detail").textContent="当前不含本地游戏资源；进入启动页后，新版/旧版将打开线上网页。";
+      $("check-btn").disabled=false;
+      setButton("进入启动页",true);
+      return;
+    }
+
+    var text=String(s.updateStatus||"");
+    var done=/^(已是最新|更新完成)/.test(text);
+    var partial=/^(部分完成|更新失败)/.test(text);
+    if (state.updating){
+      state.ready=false; setDot("busy");
+      $("card-title").textContent="正在云更新";
+      $("upd-detail").textContent="正在下载并校验全部差异文件，请不要关闭应用。";
+      $("check-btn").disabled=true;
+      setButton("更新中…",false);
+    } else if (done){
+      state.ready=true; state.checked=true; state.failed=false; setDot("");
+      $("card-title").textContent="资源已就绪";
+      $("upd-detail").textContent="全部文件校验通过，可以进入游戏。";
+      $("check-btn").disabled=false;
+      setButton("进入游戏",true);
+    } else if (partial){
+      state.ready=true; state.checked=true; state.failed=true; setDot("bad");
+      $("card-title").textContent="更新未完全成功";
+      $("upd-detail").textContent="可以先用现有资源进入，联网后可在启动页重新检查。";
+      $("check-btn").disabled=false;
+      setButton("离线进入",true);
+    } else if (state.offline){
+      state.ready=true; state.checked=true; state.failed=true; setDot("bad");
+      $("card-title").textContent="当前为离线状态";
+      $("upd-detail").textContent="无法连接云端，先用内置资源进入；联网后重新打开可更新。";
+      $("check-btn").disabled=false;
+      setButton("离线进入",true);
+    } else {
+      state.ready=false; setDot("busy");
+      $("card-title").textContent="正在准备云更新";
+      $("upd-detail").textContent="正在连接更新服务器，检查全部文件与图片资源。";
+      $("check-btn").disabled=false;
+      setButton(state.checked ? "等待检查…" : "检查中…",false);
+    }
+  }
+  function checkUpdate(){
+    if (state.shell) { paint({}); return; }
+    if (state.updating) return;
+    var b=bridge();
+    if (!b || !b.checkUpdate){ $("upd-status").textContent="仅 APK 支持云更新"; return; }
+    state.updating=true; paint({updating:true,updateStatus:"正在检查更新…"});
+    try { b.checkUpdate(); } catch(e){ state.updating=false; paint({updating:false,updateStatus:"更新失败："+e}); }
+  }
+  function enterGame(){
+    if (!state.ready || state.updating) return;
+    var b=bridge();
+    if (b && b.enterLauncher) { b.enterLauncher(); return; }
+    $("upd-status").textContent="请在 APK 内打开";
+  }
+  window.onNativeStatus=function(json){
+    try { paint(typeof json==="string"?JSON.parse(json):json); } catch(e){}
+  };
+  window.onNativeUpdate=function(json){
+    try {
+      if (state.shell) return;
+      var s=typeof json==="string"?JSON.parse(json):json;
+      if (s.text) $("upd-status").textContent=s.text;
+      if (typeof s.progress==="number"){ $("bar-i").style.width=Math.max(0,Math.min(100,s.progress))+"%"; $("pct").textContent=Math.round(Math.max(0,Math.min(100,s.progress)))+"%"; }
+      if (s.updating) { state.updating=true; paint({updating:true,updateStatus:s.text||"更新中…",progress:s.progress}); }
+      else { state.updating=false; paint({updating:false,updateStatus:s.text||$("upd-status").textContent,progress:s.progress}); }
+    } catch(e){}
+  };
+
+  (function(){
+    var b=bridge();
+    if(b&&b.getState){ try{ window.onNativeStatus(b.getState()); }catch(e){} }
+    else { $("res-status").textContent="网页预览 · 非 APK"; $("upd-status").textContent="仅 APK 支持云更新"; $("card-title").textContent="云更新引导页"; $("upd-detail").textContent="此页面只负责检查和更新，不加载游戏资源。"; setButton("仅 APK 可进入",false); }
+    setTimeout(function(){ if(b&&b.checkUpdate && !state.offline && !state.shell) checkUpdate(); }, 700);
+  })();
+</script>
+</body>
+</html>

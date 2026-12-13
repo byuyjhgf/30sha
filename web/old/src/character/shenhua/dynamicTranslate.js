@@ -1,0 +1,57 @@
+import { lib, game, ui, get, ai, _status } from "noname";
+const dynamicTranslates = {
+  drlt_jueyan(player) {
+    if (player.hasSkill("drlt_jueyan_effect")) {
+      return lib.translate["drlt_jueyan_rewrite_info"];
+    }
+    return lib.translate["drlt_jueyan_info"];
+  },
+  nzry_juzhan(player) {
+    const bool = player.storage.nzry_juzhan;
+    let yang = "\u5F53\u4F60\u6210\u4E3A\u5176\u4ED6\u89D2\u8272\u3010\u6740\u3011\u7684\u76EE\u6807\u540E\uFF0C\u4F60\u53EF\u4EE5\u4E0E\u5176\u5404\u6478\u4E00\u5F20\u724C\uFF0C\u7136\u540E\u5176\u672C\u56DE\u5408\u5185\u4E0D\u80FD\u518D\u5BF9\u4F60\u4F7F\u7528\u724C", yin = "\u5F53\u4F60\u4F7F\u7528\u3010\u6740\u3011\u6307\u5B9A\u4E00\u540D\u89D2\u8272\u4E3A\u76EE\u6807\u540E\uFF0C\u4F60\u53EF\u4EE5\u83B7\u5F97\u5176\u4E00\u5F20\u724C\uFF0C\u7136\u540E\u4F60\u672C\u56DE\u5408\u5185\u4E0D\u80FD\u518D\u5BF9\u5176\u4F7F\u7528\u724C";
+    if (bool) {
+      yin = `<span class='bluetext'>${yin}</span>`;
+    } else {
+      yang = `<span class='firetext'>${yang}</span>`;
+    }
+    let start = "\u8F6C\u6362\u6280\u3002", end = "\u3002";
+    return `${start}\u9633\uFF1A${yang}\uFF1B\u9634\uFF1A${yin}${end}`;
+  },
+  nzry_zhenliang(player) {
+    const bool = player.storage.nzry_zhenliang;
+    let yang = "\u51FA\u724C\u9636\u6BB5\u9650\u4E00\u6B21\uFF0C\u4F60\u53EF\u4EE5\u5F03\u7F6E\u4E00\u5F20\u4E0E\u201C\u4EFB\u201D\u989C\u8272\u76F8\u540C\u7684\u724C\u5E76\u5BF9\u653B\u51FB\u8303\u56F4\u5185\u7684\u4E00\u540D\u89D2\u8272\u9020\u62101\u70B9\u4F24\u5BB3", yin = "\u5F53\u4F60\u4E8E\u56DE\u5408\u5916\u4F7F\u7528\u6216\u6253\u51FA\u7684\u724C\u7ED3\u7B97\u5B8C\u6210\u540E\uFF0C\u82E5\u6B64\u724C\u4E0E\u201C\u4EFB\u201D\u989C\u8272\u76F8\u540C\uFF0C\u5219\u4F60\u53EF\u4EE5\u4EE4\u4E00\u540D\u89D2\u8272\u6478\u4E00\u5F20\u724C";
+    if (bool) {
+      yin = `<span class='bluetext'>${yin}</span>`;
+    } else {
+      yang = `<span class='firetext'>${yang}</span>`;
+    }
+    let start = "\u8F6C\u6362\u6280\u3002", end = "\u3002";
+    return `${start}\u9633\uFF1A${yang}\uFF1B\u9634\uFF1A${yin}${end}`;
+  },
+  nzry_chenglve(player) {
+    const bool = player.storage.nzry_chenglve;
+    let yang = "\u4F60\u53EF\u4EE5\u6478\u4E00\u5F20\u724C\uFF0C\u7136\u540E\u5F03\u7F6E\u4E24\u5F20\u624B\u724C", yin = "\u4F60\u53EF\u4EE5\u6478\u4E24\u5F20\u724C\uFF0C\u7136\u540E\u5F03\u7F6E\u4E00\u5F20\u624B\u724C";
+    if (bool) {
+      yin = `<span class='bluetext'>${yin}</span>`;
+    } else {
+      yang = `<span class='firetext'>${yang}</span>`;
+    }
+    let start = "\u8F6C\u6362\u6280\u3002\u51FA\u724C\u9636\u6BB5\u9650\u4E00\u6B21\uFF0C", end = "\u3002\u82E5\u5982\u6B64\u505A\uFF0C\u76F4\u5230\u672C\u56DE\u5408\u7ED3\u675F\uFF0C\u4F60\u4F7F\u7528\u4E0E\u5F03\u7F6E\u724C\u82B1\u8272\u76F8\u540C\u7684\u724C\u65E0\u8DDD\u79BB\u548C\u6B21\u6570\u9650\u5236\u3002";
+    return `${start}\u9633\uFF1A${yang}\uFF1B\u9634\uFF1A${yin}${end}`;
+  },
+  nzry_shenshi(player) {
+    const bool = player.storage.nzry_shenshi;
+    let yang = "\u51FA\u724C\u9636\u6BB5\u9650\u4E00\u6B21\uFF0C\u4F60\u53EF\u4EE5\u5C06\u4E00\u5F20\u724C\u4EA4\u7ED9\u4E00\u540D\u624B\u724C\u6570\u6700\u591A\u7684\u89D2\u8272\uFF0C\u7136\u540E\u5BF9\u5176\u9020\u62101\u70B9\u4F24\u5BB3\uFF0C\u82E5\u8BE5\u89D2\u8272\u56E0\u6B64\u6B7B\u4EA1\uFF0C\u5219\u4F60\u53EF\u4EE5\u4EE4\u4E00\u540D\u89D2\u8272\u5C06\u624B\u724C\u6478\u81F3\u56DB\u5F20", yin = "\u5176\u4ED6\u89D2\u8272\u5BF9\u4F60\u9020\u6210\u4F24\u5BB3\u540E\uFF0C\u4F60\u53EF\u4EE5\u89C2\u770B\u8BE5\u89D2\u8272\u7684\u624B\u724C\uFF0C\u7136\u540E\u4EA4\u7ED9\u5176\u4E00\u5F20\u724C\uFF0C\u5F53\u524D\u89D2\u8272\u56DE\u5408\u7ED3\u675F\u65F6\uFF0C\u82E5\u6B64\u724C\u4ECD\u5728\u8BE5\u89D2\u8272\u7684\u624B\u724C\u533A\u6216\u88C5\u5907\u533A\uFF0C\u4F60\u5C06\u624B\u724C\u6478\u81F3\u56DB\u5F20";
+    if (bool) {
+      yin = `<span class='bluetext'>${yin}</span>`;
+    } else {
+      yang = `<span class='firetext'>${yang}</span>`;
+    }
+    let start = "\u8F6C\u6362\u6280\u3002", end = "\u3002";
+    return `${start}\u9633\uFF1A${yang}\uFF1B\u9634\uFF1A${yin}${end}`;
+  }
+};
+var dynamicTranslate_default = dynamicTranslates;
+export {
+  dynamicTranslate_default as default
+};

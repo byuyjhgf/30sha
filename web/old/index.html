@@ -1,0 +1,363 @@
+<!doctype html>
+
+<head>
+<meta charset="UTF-8" />
+<script>window.__OPS_NO_AUTO_RESET = true;
+window.__OPS_LEGACY_SHOW_MENU = true;
+window.__OPS_LEGACY_HALL = "wss://www.rhfjmqsvd.nyat.app:62464/ws";
+try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</script>
+<script type="esms-options">{"shimMode":true}</script>
+<script src="./es-module-shims.js"></script>
+<script src="/__online-admin.js"></script>
+<script src="/__online-account.js"></script>
+<script src="/__online-room.js"></script>
+<script>
+(function () {
+  var p = location.pathname;
+  var split = p.indexOf("/single/") === 0 || p.indexOf("/single2/") === 0 || p.indexOf("/online/") === 0 || p.indexOf("/online2/") === 0 || p.indexOf("/legacy2/") === 0;
+  if (!split || !("serviceWorker" in navigator)) return;
+  var key = "noname-split-no-sw-v1";
+  if (sessionStorage.getItem(key) === "1") return;
+  navigator.serviceWorker.getRegistrations().then(function (regs) {
+    if (!regs.length) { sessionStorage.setItem(key, "1"); return; }
+    return Promise.all(regs.map(function (r) { return r.unregister(); })).then(function () {
+      if (!window.caches) return;
+      return caches.keys().then(function (keys) {
+        return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      });
+    }).then(function () {
+      sessionStorage.setItem(key, "1");
+      location.reload();
+    });
+  }).catch(function () {
+    sessionStorage.setItem(key, "1");
+  });
+})();
+</script>
+<script>
+/* 预置受信任服务器，避免自动连接时弹出“是否信任服务器” */
+(function () {
+  if (!/^\/(?:online|online2|legacy2)\//.test(location.pathname)) return;
+  try {
+    var key = "security_grantedServers";
+    var map = {};
+    try { map = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch (e) { map = {}; }
+    var hosts = [
+      "wss://www.rhfjmqsvd.nyat.app:62464/ws",
+      "wss://www.rhfjmqsvd.nyat.app:62464/ws/",
+      "wss://www.rhfjmqsvd.nyat.app:62464"
+    ];
+    for (var i = 0; i < hosts.length; i++) map[hosts[i]] = true;
+    localStorage.setItem(key, JSON.stringify(map));
+  } catch (e) {}
+})();
+</script>
+<!-- online-pretrust-server -->
+  <script type="importmap-shim">{
+  "imports": {
+    "noname": "./noname.js",
+    "vue": "./node_modules/.pnpm/vue@3.5.28/node_modules/vue/dist/vue.esm-browser.js",
+    "pinyin-pro": "./node_modules/.pnpm/pinyin-pro@3.28.0/node_modules/pinyin-pro/dist/index.js",
+    "dedent": "./node_modules/.pnpm/dedent@1.7.1/node_modules/dedent/dist/dedent.js"
+  }
+}</script>
+  <meta charset="UTF-8" />
+	<!-- 不自动检查电话号码 -->
+	<meta name="format-detection" content="telephone=no" />
+	<!-- 手机端网页不显示地址栏 -->
+	<meta name="mobile-web-app-capable" content="yes" />
+	<!-- 禁止缩放 手机端全屏 -->
+	<meta name="viewport" content="user-scalable=no, viewport-fit=cover" />
+	<title>无名杀</title>
+	<script>
+		"use strict";
+		(() => {
+			window.onerror = function (msg, src, line, column, err) {
+				let str = `错误文件: ${typeof src == "string" && src.length > 0 ? decodeURI(src) : "未知文件"}`;
+				str += `\n错误信息: ${msg}`;
+				str += `\n行号: ${line}`;
+				str += `\n列号: ${column}`;
+				if (err && err.stack) str += "\n" + decodeURI(err.stack);
+				console.error(str);
+				alert(str);
+			};
+			const STACK_REGEXP = /^\s*at .*(\S+:\d+|\(native\))/m;
+			const errorList = [];
+			function extractLocation(urlLike) {
+				// 不存在地址信息的字符串
+				if (!/:/.test(urlLike)) {
+					return [urlLike];
+				}
+
+				// 捕获位置用到的正则
+				const regExp = /(.+?)(?::(\d+))?(?::(\d+))?$/;
+				const parts = regExp.exec(urlLike.replace(/[()]/g, ""));
+
+				// @ts-ignore
+				return [parts[1], parts[2] || void 0, parts[3] || void 0];
+			}
+			window.onunhandledrejection = async event => {
+				event.promise.catch(error => {
+					console.log(error);
+					// 如果`error`是个错误，则继续处理
+					if (error instanceof Error) {
+						// 如果已经处理过该错误，则不再处理
+						if (errorList.includes(error)) return;
+						errorList.push(error);
+						// 如果`error`拥有字符串形式的报错栈堆，且报错栈堆确实符合v8的stack
+						if (typeof error.stack === "string" && STACK_REGEXP.test(error.stack)) {
+							// 获取符合栈堆信息的字符串，一般来说就是从第二行开始的所有行
+							// 为了处理eval的情况，故必须获取完行数
+							let lines = error.stack.split("\n").filter(line => STACK_REGEXP.test(line));
+
+							// 提供类型信息防止vscode报错
+							/**
+							 * @type {string | undefined}
+							 */
+							let fileName = void 0;
+
+							/**
+							 * @type {number | undefined}
+							 */
+							let line = void 0;
+
+							/**
+							 * @type {number | undefined}
+							 */
+							let column = void 0;
+
+							// 从第一条开始遍历，一直遍历到不存在eval的位置
+							for (let currentLine = 0; currentLine < lines.length; ++currentLine) {
+								if (/\(eval /.test(lines[currentLine])) continue;
+
+								let formatedLine = lines[currentLine]
+									.replace(/^\s+/, "")
+									.replace(/\(eval code/g, "(")
+									.replace(/^.*?\s+/, "");
+
+								const location = formatedLine.match(/ (\(.+\)$)/);
+								if (location) formatedLine = formatedLine.replace(location[0], "");
+
+								const locationParts = extractLocation(location ? location[1] : formatedLine);
+
+								fileName = ["eval", "<anonymous>"].includes(locationParts[0]) ? void 0 : locationParts[0];
+								line = Number(locationParts[1]);
+								column = Number(locationParts[2]);
+								break;
+							}
+
+							// @ts-ignore
+							window.onerror(error.message, fileName, line, column, error);
+						}
+						// 反之我们只能不考虑报错文件信息，直接调用onerror
+						else {
+							try {
+								// @ts-ignore
+								let [_, src = void 0, line = void 0, column = void 0] = /at\s+.*\s+\((.*):(\d*):(\d*)\)/i.exec(error.stack.split("\n")[1]);
+								if (typeof line == "string") line = Number(line);
+								if (typeof column == "string") column = Number(column);
+								// @ts-ignore
+								window.onerror(error.message, src, line, column, error);
+							} catch (e) {
+								window.onerror(error.message, "", 0, 0, error);
+							}
+						}
+					}
+				});
+			};
+		})();
+	</script>
+  <script type="module-shim" crossorigin src="./noname/entry.js"></script>
+  <link rel="stylesheet" crossorigin href="./noname/library/help/GamePoptip.css">
+
+<script>
+(function(){
+  try { localStorage.setItem("gplv3_noname_alerted", "true"); } catch (e) {}
+  try {
+    sessionStorage.setItem("isJITReloaded", "true");
+    sessionStorage.setItem("canUseTs", "true");
+  } catch (e) {}
+  try {
+    for (var i = localStorage.length - 1; i >= 0; i--) {
+      var k = localStorage.key(i);
+      if (k && (k.slice(-11) === "directstart" || k === "noname_directstart")) localStorage.removeItem(k);
+    }
+  } catch (e) {}
+  try {
+    if (window.caches && !localStorage.getItem("ops_preload_purged")) {
+      caches.delete("noname-preload-v1");
+      localStorage.removeItem("ops_preload_done");
+      localStorage.removeItem("ops_l1_done");
+      localStorage.setItem("ops_preload_purged", "1");
+    }
+  } catch (e) {}
+})();
+</script>
+<style>
+#splash { justify-content: center !important; text-align: center !important; }
+#splash > div[link]:not([link="connect"]) { display: none !important; }
+#splash > div[link="connect"] { display: inline-block !important; margin-left: 0 !important; margin-right: 0 !important; vertical-align: middle; }
+/* 和新版一致：选项入口始终显示；首次打开由 /__online-admin.js 做一次服务端校验，之后本标签页直接打开。 */
+/* 旧版小屏：武将/卡牌资料浮窗会被 .dialog 的 calc 宽度压成一条线，这里固定居中并给足宽度。 */
+#nodeintro.popped {
+  width: 300px !important;
+  max-width: calc(100vw - 20px) !important;
+  max-height: 82vh !important;
+  left: 50% !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) scale(1) !important;
+  z-index: 60 !important;
+}
+#nodeintro.popped .content { text-align: left; }
+/* 老浏览器不支持 min()：完整武将资料卡宽度会失效，给 90vw + max-width 的等效回退。 */
+.menubg.charactercard {
+  width: 90%;
+  width: 90vw;
+  max-width: 720px;
+}
+</style>
+<script>
+(function () {
+  if (location.pathname.indexOf("/legacy2") !== 0) return;
+  var cardClicked = false;
+  var connectClicked = false;
+  var connectAt = 0;
+  var retries = 0;
+  var started = Date.now();
+  var timer = 0;
+  function visible(el) {
+    if (!el) return false;
+    var r = el.getBoundingClientRect();
+    return !!(r.width > 0 && r.height > 0 && (el.offsetWidth || el.offsetHeight));
+  }
+  function exactButton(text) {
+    var list = document.querySelectorAll(".menubutton");
+    for (var i = 0; i < list.length; i++) {
+      if ((list[i].textContent || "").trim() === text && visible(list[i])) return list[i];
+    }
+    return null;
+  }
+  function addressBox() {
+    var list = document.querySelectorAll('[contenteditable="true"]');
+    for (var i = 0; i < list.length; i++) {
+      var t = (list[i].textContent || "").replace(/^\s+|\s+$/g, "");
+      if (t.indexOf("wss://") === 0 && visible(list[i])) return list[i];
+    }
+    return null;
+  }
+  function stop() {
+    if (timer) clearInterval(timer);
+    timer = 0;
+  }
+  function tick() {
+    if (Date.now() - started > 30000) { stop(); return; }
+    var hall = document.querySelector(".connectevents");
+    if (hall && visible(hall)) { stop(); return; }
+    if (!cardClicked) {
+      var card = document.querySelector('#splash > div[link="connect"]');
+      if (visible(card)) {
+        cardClicked = true;
+        try { card.click(); } catch (e) {}
+      }
+      return;
+    }
+    if (!connectClicked) {
+      var box = addressBox();
+      var btn = exactButton("连接");
+      if (box && btn) {
+        connectClicked = true;
+        connectAt = Date.now();
+        try { btn.click(); } catch (e) {}
+      }
+      return;
+    }
+    if (Date.now() - connectAt > 8000 && retries < 2) {
+      var again = exactButton("连接");
+      if (again) {
+        retries++;
+        connectAt = Date.now();
+        try { again.click(); } catch (e) {}
+      }
+    }
+  }
+  timer = setInterval(tick, 400);
+  setTimeout(tick, 500);
+})();
+</script>
+<script id="ops-splash-filter">
+(function () {
+  if (!/^\/(?:online2?|legacy2)\//.test(location.pathname)) return;
+  function filter() {
+    var splash = document.getElementById("splash");
+    if (!splash) return;
+    var keep = null;
+    for (var i = 0; i < splash.children.length; i++) {
+      var c = splash.children[i];
+      if (c.getAttribute && c.getAttribute("link")) {
+        if (c.getAttribute("link") === "connect") { keep = c; c.style.display = ""; }
+        else c.style.display = "none";
+      }
+    }
+    if (keep) {
+      splash.style.display = "flex";
+      splash.style.justifyContent = "center";
+      splash.style.alignItems = "center";
+      splash.style.width = "100vw";
+      splash.style.height = "100vh";
+      splash.style.left = "0";
+      splash.style.top = "0";
+      splash.style.overflow = "hidden";
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", filter);
+  setInterval(filter, 500);
+  filter();
+})();
+</script>
+
+
+
+<script>
+/* 老浏览器兜底：管理员脚本可能因新版语法无法解析，先用 ES5 校验本标签页令牌并点亮管理员样式。 */
+(function () {
+  var token = "";
+  try { token = sessionStorage.getItem("noname_ops_token") || ""; } catch (e) { return; }
+  if (!token) return;
+  var checking = false;
+  function mark() {
+    try {
+      var d = document.documentElement;
+      if (d.classList) d.classList.add("ops-admin");
+      else d.className += " ops-admin";
+    } catch (e) {}
+  }
+  function unmark() {
+    try {
+      var d = document.documentElement;
+      if (d.classList) d.classList.remove("ops-admin");
+      else d.className = String(d.className || "").replace(/\bops-admin\b/g, "").replace(/\s+/g, " ").replace(/^ | $/g, "");
+    } catch (e) {}
+    try { sessionStorage.removeItem("noname_ops_token"); } catch (e) {}
+  }
+  function check() {
+    if (checking) return;
+    checking = true;
+    try {
+      var xhr = new XMLHttpRequest();
+      xhr.open("GET", "/__admin/session", true);
+      xhr.setRequestHeader("Authorization", "Bearer " + token);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        checking = false;
+        if (xhr.status === 200) mark();
+        else if (xhr.status === 401 || xhr.status === 403) unmark();
+      };
+      xhr.send();
+    } catch (e) { checking = false; }
+  }
+  /* 服务端权威校验 + 60 秒心跳：过期或设备不匹配时由服务端返回 401，这里立即撤掉管理员样式。 */
+  check();
+  setInterval(check, 60000);
+})();
+</script>
+</head>

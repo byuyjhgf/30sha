@@ -1,0 +1,10 @@
+versionCode=5
+versionName=v5 稳定壳
+package=com.noname.sgs
+final_apk_sha256=c04bddda3849200e9c1a718ea2b7439a2d87ce43854f183eb48f88ba26439acc
+final_apk_bytes=1955308691
+manifest_version=20261212031654
+plugin_demo_sha256=d5f0cc61999f611eaf0f0237a0d9998874df63e5f844aab9ebbb541fd99830a4
+launcher_sha256=1c2ca7e484f66cf9d31631f0124746d1a84c929192580986771386b9f6161037
+launcher_bytes=30182
+manifest_version=20261212041734

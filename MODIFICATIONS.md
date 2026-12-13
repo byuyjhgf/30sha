@@ -31,6 +31,17 @@
 - 玩家账号登录、昵称同步、战绩和录像跟随账号。
 - 首页管理员登录按钮移除；更新页保留管理员入口。
 - 联机牌堆按 `configOL.cardPack` 重建，修复房主建房后修改卡包不同步。
+- APK 首页公告从 `/__launcher/config` 读取，提供公告栏和弹窗，与网页公告同步；拉取失败不影响四入口。
+
+## 单文件兼容版与 APK
+
+- 852 个新版 JS 全部做旧语法适配：optional chaining、nullish、class field、private、logical assignment、optional catch、`export * as` 等清零；保留原 import/export 和缩进风格。
+- 裸模块导入改为相对路径，移除对 import map 的依赖；`index.html` 的 `vue` 裸路径改为实际 `vue.esm-browser.js`。
+- 新增 `web/new/__noname_compat.js` ES5 兼容层，补齐 `globalThis`、`Promise.allSettled/any`、`Array.flat/flatMap/at`、`Object.fromEntries/hasOwn` 等旧 WebView 缺失 API。
+- APK 统一读取 `new/index.html`，`openMode("new"/"old")` 只注入不同标签，不再切换资源目录；`rootForPath`/`rootFromReferer`/`prefixForRoot` 统一到 `new` 与 `/single2/`。
+- `UpdateManager` 清单地址改为 `/apk/manifest.json.gz`，新增 `adaptive-unified-1` schema，首次启动清理旧 `files/web` 覆盖层，避免旧目录优先。
+- APK 资源根仍为 `assets/web/new` + `assets/web/shared`，内置 `bundled.json` SHA-256 清单；云更新按清单增量下载、删除墓碑，离线直接读本地。
+- 服务器静态根统一为 `/mnt/sdcard/WMX-1.11.6`，远程清单前缀统一 `/`，目标前缀 `new/` 与 `shared/`。
 
 ## 说明
 
