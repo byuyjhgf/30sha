@@ -2,12 +2,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-SDK=/home/user/android-sdk
-BT=$SDK/build-tools/34.0.0
-JAR=$SDK/platforms/android-24/android.jar
-JAVAC=$SDK/jdk-17.0.2/bin/javac
-KEYSTORE=noname.keystore
-KS_PASS=noname2026
+SDK="${ANDROID_SDK_ROOT:-$HOME/android-sdk}"
+BT="$SDK/build-tools/34.0.0"
+JAR="$SDK/platforms/android-24/android.jar"
+JAVAC="${JAVA_HOME:-$SDK/jdk-17.0.2}/bin/javac"
+KEYSTORE="${NONAME_KEYSTORE:-noname.keystore}"
+KS_PASS="${NONAME_KS_PASS:?set NONAME_KS_PASS to your keystore password}"
 
 rm -rf build/gen build/classes build/dex build/res.zip
 mkdir -p build/gen build/classes build/dex build/res
