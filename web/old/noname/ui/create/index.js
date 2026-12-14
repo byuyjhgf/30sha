@@ -3396,16 +3396,59 @@ class Create {
       player.classList.add("connect");
       game.connectPlayers.push(player);
     }
-    var bar = ui.create.div(ui.window);
-    bar.style.height = "20px";
-    bar.style.width = "80%";
-    bar.style.left = "10%";
-    bar.style.top = "calc(200% / 7 - 120px + 5px)";
-    bar.style.textAlign = "center";
-    var ipbar = ui.create.div(".shadowed", ip, bar);
-    ipbar.style.padding = "4px";
-    ipbar.style.borderRadius = "2px";
-    ipbar.style.position = "relative";
+    var isRoomOwner = function() {
+      return !!(_status.connectMode && !game.online && game.connectPlayers);
+    };
+    var refreshSeatControls = function() {
+      if (!game.connectPlayers) return;
+      for (var si = 0; si < game.connectPlayers.length; si++) {
+        var seat = game.connectPlayers[si];
+        if (seat._opsSeatRemove) {
+          seat._opsSeatRemove.remove();
+          delete seat._opsSeatRemove;
+        }
+        if (!isRoomOwner() || !seat.playerid ||
+            String(seat.playerid) === String(game.onlinezhu) ||
+            seat.classList.contains("unselectable2")) {
+          continue;
+        }
+        (function(player) {
+          var isAI = !!player._opsAI;
+          var removeButton = ui.create.div(".ops-seat-remove.pointerdiv", "×", player);
+          removeButton.setAttribute("role", "button");
+          removeButton.setAttribute("tabindex", "0");
+          removeButton.setAttribute("aria-label", isAI ? "移除 AI" : "踢出玩家");
+          removeButton.title = isAI ? "移除 AI" : "踢出玩家";
+          var removeSeat = function(event) {
+            if (event) {
+              event.preventDefault();
+              event.stopPropagation();
+            }
+            if (!isRoomOwner() || !player.playerid) return;
+            if (player._opsAI) {
+              player._opsAI = false;
+              try { player.uninitOL(); } catch (e) {}
+              delete player.playerid;
+              game.updateWaiting();
+              return;
+            }
+            var name = player.nickname || "玩家";
+            if (confirm("确定将玩家 " + name + " 踢出房间吗？")) {
+              game.send("server", "close", player.playerid);
+            }
+          };
+          removeButton.addEventListener("click", removeSeat);
+          removeButton.addEventListener("keydown", function(event) {
+            if (event.key === "Enter" || event.key === " ") removeSeat(event);
+          });
+          player._opsSeatRemove = removeButton;
+        })(seat);
+      }
+      if (ui.connectShareButton) {
+        ui.connectShareButton.style.display = isRoomOwner() ? "" : "none";
+      }
+    };
+    ui.updateConnectSeatControls = refreshSeatControls;
     var button = ui.create.div(".menubutton.large.highlight.connectbutton.connectbutton1.pointerdiv", game.online ? "\u9000\u51FA\u8054\u673A" : "\u5F00\u59CB\u6E38\u620F", ui.window, function() {
       if (button.clicked) {
         return;
@@ -3432,61 +3475,34 @@ class Create {
         game.resume();
       }
       button.delete();
-      bar.delete();
-      shareButton.delete();
+      aiButton.delete();
       delete ui.connectStartButton;
-      delete ui.connectStartBar;
       delete ui.connectShareButton;
+      if (ui.updateConnectSeatControls) delete ui.updateConnectSeatControls;
       button.clicked = true;
     });
-    var shareButton = ui.create.div(".menubutton.large.highlight.connectbutton.connectbutton2.pointerdiv", "\u5206\u4EAB\u623F\u95F4", ui.window, function() {
-      var text = `\u65E0\u540D\u6740-\u8054\u673A-${lib.translate[get.mode()]}-${game.connectPlayers.filter((p) => p.avatar).length}/${game.connectPlayers.filter((p) => !p.classList.contains("unselectable2")).length}
-${get.connectNickname()}\u9080\u8BF7\u4F60\u52A0\u5165${game.roomId}\u623F\u95F4
-\u8054\u673A\u5730\u5740:${game.ip}
-\u8BF7\u5148\u901A\u8FC7\u6E38\u620F\u5185\u83DC\u5355-\u5F00\u59CB-\u8054\u673A\u4E2D\u542F\u7528\u201C\u8BFB\u53D6\u9080\u8BF7\u94FE\u63A5\u201D\u9009\u9879`;
-      window.focus();
-      const fallbackCopyTextToClipboard = function(text2) {
-        const textArea = document.createElement("textarea");
-        textArea.value = text2;
-        textArea.style.position = "fixed";
-        textArea.style.top = "0";
-        textArea.style.left = "0";
-        textArea.style.width = "1px";
-        textArea.style.height = "1px";
-        textArea.style.padding = "0";
-        textArea.style.border = "none";
-        textArea.style.outline = "none";
-        textArea.style.boxShadow = "none";
-        textArea.style.background = "transparent";
-        document.body.appendChild(textArea);
-        textArea.focus();
-        textArea.select();
-        try {
-          const successful = document.execCommand("copy");
-          if (!successful) {
-            console.error("Unable to copy using execCommand");
-            game.promises.prompt(`###\u5206\u4EAB\u5185\u5BB9\u590D\u5236\u5931\u8D25\uFF0C\u8BF7\u81EA\u884C\u590D\u5236\u4EE5\u4E0B\u5185\u5BB9###${text2}`, true);
-          } else {
-            game.alert("\u5206\u4EAB\u5185\u5BB9\u590D\u5236\u6210\u529F");
-          }
-        } catch (err) {
-          console.error("Unable to copy using execCommand:", err);
+    var aiButton = ui.create.div(".menubutton.large.highlight.connectbutton.connectbutton2.pointerdiv", "添加AI", ui.window, function() {
+      if (!isRoomOwner() || !game.connectPlayers) return;
+      var seat = null;
+      for (var i = 0; i < game.connectPlayers.length; i++) {
+        var candidate = game.connectPlayers[i];
+        if (!candidate.playerid && !candidate.classList.contains("unselectable2")) {
+          seat = candidate;
+          break;
         }
-        document.body.removeChild(textArea);
-      };
-      if ("clipboard" in navigator) {
-        navigator.clipboard.writeText(text).then(() => {
-          game.alert("\u5206\u4EAB\u5185\u5BB9\u590D\u5236\u6210\u529F");
-        }).catch(() => {
-          fallbackCopyTextToClipboard(text);
-        });
-      } else {
-        fallbackCopyTextToClipboard(text);
       }
+      if (!seat) {
+        alert("没有可添加 AI 的空座位");
+        return;
+      }
+      seat._opsAI = true;
+      seat.playerid = "ops_ai_" + get.id();
+      seat.initOL("AI", lib.config.connect_avatar || "caocao");
+      game.updateWaiting();
     });
     ui.connectStartButton = button;
-    ui.connectStartBar = bar;
-    ui.connectShareButton = shareButton;
+    ui.connectShareButton = aiButton;
+    refreshSeatControls();
   }
   players(numberOfPlayers) {
     if (numberOfPlayers === 0) {

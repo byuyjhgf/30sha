@@ -1,6 +1,38 @@
 <!doctype html>
 
 <head>
+<script>
+(function(){
+  try {
+    if (!Array.prototype.randomRemove) {
+      Object.defineProperty(Array.prototype, "randomRemove", {
+        configurable: true, enumerable: false, writable: true,
+        value: function(num) {
+          if (typeof num === "number") {
+            var list = [];
+            for (var i = 0; i < num; i++) { if (!this.length) break; list.push(this.randomRemove()); }
+            return list;
+          }
+          return this.splice(Math.floor(Math.random() * this.length), 1)[0];
+        }
+      });
+    }
+  } catch (e) {}
+  try { if (typeof window.apkHallUrl !== "function") window.apkHallUrl = function(url){ return url; }; } catch (e) {}
+})();
+</script>
+
+<script>
+(function(){
+  try {
+    if (window.Android || /NonameAPK/i.test(navigator.userAgent)) {
+      window.__NONAME_APK__ = true;
+      window.__NONAME_APK_NO_EXT__ = true;
+      try { localStorage.setItem("noname_0.9_disable_extension", "true"); } catch (e) {}
+    }
+  } catch (e) {}
+})();
+</script>
 <meta charset="UTF-8" />
 <script>window.__OPS_NO_AUTO_RESET = true;
 window.__OPS_LEGACY_SHOW_MENU = true;
@@ -8,9 +40,7 @@ window.__OPS_LEGACY_HALL = "wss://www.rhfjmqsvd.nyat.app:62464/ws";
 try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</script>
 <script type="esms-options">{"shimMode":true}</script>
 <script src="./es-module-shims.js"></script>
-<script src="/__online-admin.js"></script>
-<script src="/__online-account.js"></script>
-<script src="/__online-room.js"></script>
+<script src="/__online-admin.js?v=20261214-v21-hotfix8-control-1"></script>
 <script>
 (function () {
   var p = location.pathname;
@@ -67,7 +97,7 @@ try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</scri
 	<!-- 手机端网页不显示地址栏 -->
 	<meta name="mobile-web-app-capable" content="yes" />
 	<!-- 禁止缩放 手机端全屏 -->
-	<meta name="viewport" content="user-scalable=no, viewport-fit=cover" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 	<title>无名杀</title>
 	<script>
 		"use strict";
@@ -194,9 +224,6 @@ try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</scri
 })();
 </script>
 <style>
-#splash { justify-content: center !important; text-align: center !important; }
-#splash > div[link]:not([link="connect"]) { display: none !important; }
-#splash > div[link="connect"] { display: inline-block !important; margin-left: 0 !important; margin-right: 0 !important; vertical-align: middle; }
 /* 和新版一致：选项入口始终显示；首次打开由 /__online-admin.js 做一次服务端校验，之后本标签页直接打开。 */
 /* 旧版小屏：武将/卡牌资料浮窗会被 .dialog 的 calc 宽度压成一条线，这里固定居中并给足宽度。 */
 #nodeintro.popped {
@@ -216,104 +243,7 @@ try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</scri
   max-width: 720px;
 }
 </style>
-<script>
-(function () {
-  if (location.pathname.indexOf("/legacy2") !== 0) return;
-  var cardClicked = false;
-  var connectClicked = false;
-  var connectAt = 0;
-  var retries = 0;
-  var started = Date.now();
-  var timer = 0;
-  function visible(el) {
-    if (!el) return false;
-    var r = el.getBoundingClientRect();
-    return !!(r.width > 0 && r.height > 0 && (el.offsetWidth || el.offsetHeight));
-  }
-  function exactButton(text) {
-    var list = document.querySelectorAll(".menubutton");
-    for (var i = 0; i < list.length; i++) {
-      if ((list[i].textContent || "").trim() === text && visible(list[i])) return list[i];
-    }
-    return null;
-  }
-  function addressBox() {
-    var list = document.querySelectorAll('[contenteditable="true"]');
-    for (var i = 0; i < list.length; i++) {
-      var t = (list[i].textContent || "").replace(/^\s+|\s+$/g, "");
-      if (t.indexOf("wss://") === 0 && visible(list[i])) return list[i];
-    }
-    return null;
-  }
-  function stop() {
-    if (timer) clearInterval(timer);
-    timer = 0;
-  }
-  function tick() {
-    if (Date.now() - started > 30000) { stop(); return; }
-    var hall = document.querySelector(".connectevents");
-    if (hall && visible(hall)) { stop(); return; }
-    if (!cardClicked) {
-      var card = document.querySelector('#splash > div[link="connect"]');
-      if (visible(card)) {
-        cardClicked = true;
-        try { card.click(); } catch (e) {}
-      }
-      return;
-    }
-    if (!connectClicked) {
-      var box = addressBox();
-      var btn = exactButton("连接");
-      if (box && btn) {
-        connectClicked = true;
-        connectAt = Date.now();
-        try { btn.click(); } catch (e) {}
-      }
-      return;
-    }
-    if (Date.now() - connectAt > 8000 && retries < 2) {
-      var again = exactButton("连接");
-      if (again) {
-        retries++;
-        connectAt = Date.now();
-        try { again.click(); } catch (e) {}
-      }
-    }
-  }
-  timer = setInterval(tick, 400);
-  setTimeout(tick, 500);
-})();
-</script>
-<script id="ops-splash-filter">
-(function () {
-  if (!/^\/(?:online2?|legacy2)\//.test(location.pathname)) return;
-  function filter() {
-    var splash = document.getElementById("splash");
-    if (!splash) return;
-    var keep = null;
-    for (var i = 0; i < splash.children.length; i++) {
-      var c = splash.children[i];
-      if (c.getAttribute && c.getAttribute("link")) {
-        if (c.getAttribute("link") === "connect") { keep = c; c.style.display = ""; }
-        else c.style.display = "none";
-      }
-    }
-    if (keep) {
-      splash.style.display = "flex";
-      splash.style.justifyContent = "center";
-      splash.style.alignItems = "center";
-      splash.style.width = "100vw";
-      splash.style.height = "100vh";
-      splash.style.left = "0";
-      splash.style.top = "0";
-      splash.style.overflow = "hidden";
-    }
-  }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", filter);
-  setInterval(filter, 500);
-  filter();
-})();
-</script>
+
 
 
 
@@ -360,4 +290,396 @@ try { localStorage.setItem("noname_0.9_loadtime", "60000"); } catch (e) {}</scri
   setInterval(check, 60000);
 })();
 </script>
+<style>
+/* 旧版 WebView 回退：不支持 min()/dvh/inset 时仍有可用布局 */
+.noname-announcement-screen{position:fixed;top:0;right:0;bottom:0;left:0;z-index:2147483000;background:#120d08;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;color:#fff;overflow:hidden}
+.noname-announcement-screen .announce-card{width:92vw;max-width:880px;max-height:82vh;display:flex;flex-direction:column;box-sizing:border-box;padding:28px 24px 22px;background:#2a2016;border:1px solid rgba(255,220,150,.28);border-radius:16px;overflow:hidden}
+.noname-announcement-screen .announce-title{font-size:30px;line-height:1.2;color:#ffd98a;margin-bottom:14px;flex:0 0 auto;display:block;position:static}
+.noname-announcement-screen .announce-eyebrow{font-size:12px;letter-spacing:.2em;color:rgba(255,218,150,.72);margin-bottom:8px;display:block;position:static}
+.noname-announcement-screen .announce-body{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.7;color:rgba(255,255,255,.9);padding-right:8px;display:block;position:static}
+.noname-announcement-screen .announce-actions{flex:0 0 auto;display:flex;justify-content:flex-end;padding-top:18px;position:static;width:auto;height:auto}
+.noname-announcement-screen .announce-enter{border:1px solid rgba(255,220,150,.55);border-radius:999px;background:#d9a44f;color:#24170a;font-size:18px;font-weight:700;letter-spacing:.1em;padding:11px 34px;cursor:pointer}
+.ops-account-mask{z-index:2147483000}
+
+.noname-announcement-screen {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(16px, 4vw, 40px);
+  box-sizing: border-box;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(118, 88, 48, 0.38), transparent 55%),
+    linear-gradient(145deg, #1b140d, #0c0906);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  overflow: hidden;
+}
+.noname-announcement-screen .announce-card {
+  position: relative;
+  width: min(880px, 92vw);
+  max-height: min(82vh, 920px);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: clamp(20px, 4vw, 40px);
+  background:
+    linear-gradient(145deg, rgba(54, 42, 28, 0.96), rgba(25, 20, 15, 0.98)),
+    radial-gradient(circle at 20% 0%, rgba(255, 214, 138, 0.15), transparent 45%);
+  border: 1px solid rgba(255, 220, 150, 0.28);
+  border-radius: 16px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.noname-announcement-screen .announce-eyebrow,
+.noname-announcement-screen .announce-title,
+.noname-announcement-screen .announce-body,
+.noname-announcement-screen .announce-actions {
+  position: static;
+  display: block;
+  width: auto;
+  height: auto;
+}
+.noname-announcement-screen .announce-eyebrow {
+  font-family: "xinwei", "songti", serif;
+  font-size: 12px;
+  letter-spacing: 0.35em;
+  color: rgba(255, 218, 150, 0.72);
+  margin-bottom: 8px;
+}
+.noname-announcement-screen .announce-title {
+  font-family: "xinwei", "huangcao", serif;
+  font-size: clamp(26px, 4vw, 40px);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: #ffd98a;
+  margin-bottom: 18px;
+  flex: 0 0 auto;
+}
+.noname-announcement-screen .announce-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: "xinwei", "songti", serif;
+  font-size: clamp(15px, 2vw, 19px);
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.9);
+  padding-right: 8px;
+}
+.noname-announcement-screen .announce-actions {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 22px;
+}
+.noname-announcement-screen .announce-enter {
+  appearance: none;
+  border: 1px solid rgba(255, 220, 150, 0.55);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e7bd73, #bd8840);
+  color: #24170a;
+  font-family: "xinwei", "songti", serif;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 11px 34px;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+.noname-announcement-screen .announce-enter:active {
+  transform: translateY(1px);
+  filter: brightness(0.94);
+}
+@media (max-width: 600px) {
+  .noname-announcement-screen {
+    padding: 12px;
+  }
+  .noname-announcement-screen .announce-card {
+    width: 100%;
+    max-height: 86vh;
+    padding: 22px 18px 18px;
+    border-radius: 14px;
+  }
+  .noname-announcement-screen .announce-title {
+    margin-bottom: 12px;
+  }
+  .noname-announcement-screen .announce-actions {
+    padding-top: 16px;
+  }
+  .noname-announcement-screen .announce-enter {
+    width: 100%;
+    padding: 12px 20px;
+  }
+}
+
+
+/* [ops] 横屏公告紧凑布局：避免卡片只占左半边、正文可视区过小 */
+@media (orientation: landscape) and (max-height: 600px) {
+  .noname-announcement-screen {
+    padding: 8px;
+    align-items: center;
+  }
+  .noname-announcement-screen .announce-card {
+    width: 100%;
+    max-width: 1200px;
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+    padding: clamp(12px, 2.2vh, 20px) clamp(16px, 2.4vw, 30px);
+    border-radius: 12px;
+  }
+  .noname-announcement-screen .announce-eyebrow {
+    font-size: 10px;
+    margin-bottom: 3px;
+  }
+  .noname-announcement-screen .announce-title {
+    font-size: clamp(22px, 5.2vh, 30px);
+    margin-bottom: 6px;
+  }
+  .noname-announcement-screen .announce-body {
+    font-size: clamp(12px, 3.4vh, 15px);
+    line-height: 1.45;
+    padding-right: 2px;
+  }
+  .noname-announcement-screen .announce-actions {
+    padding-top: 8px;
+  }
+  .noname-announcement-screen .announce-enter {
+    padding: 7px 22px;
+    font-size: 14px;
+  }
+}
+
+
+/* [ops] 公告页“修改公告”按钮 */
+.noname-announcement-screen .announce-actions {
+  gap: 12px;
+  align-items: center;
+}
+.noname-announcement-screen .announce-edit {
+  margin-right: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 220, 150, 0.38);
+  border-radius: 999px;
+  background: rgba(255, 235, 190, 0.06);
+  color: rgba(255, 228, 174, 0.92);
+  font-family: "xinwei", "songti", serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  padding: 10px 24px;
+  cursor: pointer;
+}
+.noname-announcement-screen .announce-edit:active {
+  transform: translateY(1px);
+  background: rgba(255, 235, 190, 0.12);
+}
+
+
+.ops-account-mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(8, 10, 14, .76);
+  -webkit-backdrop-filter: blur(5px);
+  backdrop-filter: blur(5px);
+  font-family: "xinwei", "Microsoft YaHei", sans-serif;
+  box-sizing: border-box;
+}
+.ops-account-panel {
+  width: calc(100vw - 24px);
+  max-width: 380px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 22px 20px 16px;
+  border: 1px solid rgba(255, 214, 135, .45);
+  border-radius: 16px;
+  background: linear-gradient(165deg, rgba(38, 35, 32, .98), rgba(20, 20, 23, .99));
+  box-shadow: 0 22px 60px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(255, 255, 255, .04);
+  color: #f6ead6;
+  box-sizing: border-box;
+}
+.ops-account-head { margin-bottom: 14px; }
+.ops-account-title {
+  font-size: 25px;
+  line-height: 1.25;
+  color: #ffe1a3;
+  letter-spacing: 1px;
+  text-align: center;
+}
+.ops-account-sub {
+  margin-top: 7px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #cfc3b1;
+  text-align: center;
+}
+.ops-account-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .22);
+}
+.ops-account-tab {
+  flex: 1;
+  min-height: 36px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #cfc3b1;
+  font-family: inherit;
+  font-size: 16px;
+  cursor: pointer;
+}
+.ops-account-tab.active {
+  background: linear-gradient(180deg, #d9a84e, #b77a26);
+  color: #1f1508;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .3);
+}
+.ops-account-form { display: flex; flex-direction: column; gap: 11px; }
+.ops-account-form[hidden] { display: none !important; }
+.ops-account-field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #d9cdbb; }
+.ops-account-input {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255, 255, 255, .13);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .28);
+  color: #fff6e8;
+  font-family: inherit;
+  font-size: 16px;
+  outline: none;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ops-account-input:focus {
+  border-color: #e4b562;
+  box-shadow: 0 0 0 2px rgba(228, 181, 98, .18);
+}
+.ops-account-submit {
+  min-height: 44px;
+  margin-top: 2px;
+  border: 1px solid rgba(255, 235, 190, .35);
+  border-radius: 9px;
+  background: linear-gradient(180deg, #e2b45c, #b77a26);
+  color: #211407;
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.ops-account-submit:disabled { opacity: .55; cursor: wait; }
+.ops-account-msg {
+  min-height: 20px;
+  margin-top: 9px;
+  color: #ffb4a6;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.ops-account-foot {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #9f9588;
+  text-align: center;
+}
+/* 原版全局 div 规则包含 display:inline-block / position:absolute；
+   账号面板不是原版菜单节点，必须显式复位，否则标题会被压成竖排。 */
+.ops-account-panel,
+.ops-account-head,
+.ops-account-title,
+.ops-account-sub,
+.ops-account-tabs,
+.ops-account-msg,
+.ops-account-foot {
+  position: static;
+}
+.ops-account-panel,
+.ops-account-head,
+.ops-account-title,
+.ops-account-sub,
+.ops-account-msg,
+.ops-account-foot {
+  display: block;
+}
+.ops-account-tabs { display: flex; }
+.ops-account-panel,
+.ops-account-head,
+.ops-account-title,
+.ops-account-sub,
+.ops-account-tabs,
+.ops-account-msg,
+.ops-account-foot {
+  transition: none;
+}
+@media (max-width: 380px) {
+  .ops-account-mask { padding: 8px; }
+  .ops-account-panel { width: calc(100vw - 12px); padding: 17px 14px 12px; }
+  .ops-account-title { font-size: 22px; }
+  .ops-account-sub { font-size: 12px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .ops-account-mask { padding: 8px; }
+  .ops-account-panel {
+    width: calc(100vw - 16px);
+    max-width: 520px;
+    width: min(520px, calc(100vw - 16px));
+    max-height: calc(100vh - 12px);
+    max-height: calc(100dvh - 12px);
+    padding: 14px 18px 10px;
+  }
+  .ops-account-head { margin-bottom: 8px; }
+  .ops-account-title { font-size: 21px; }
+  .ops-account-sub { margin-top: 4px; font-size: 12px; }
+  .ops-account-tabs { margin-bottom: 8px; }
+  .ops-account-form { gap: 7px; }
+  .ops-account-input { min-height: 36px; padding: 6px 9px; }
+  .ops-account-submit { min-height: 38px; }
+}
+
+
+/* 旧版 Android WebView / Chrome 61–83 不支持 flex gap 与 CSS min()，补间距和宽度回退 */
+@supports not (gap: 1px) {
+  .ops-account-tabs > * + * { margin-left: 8px; }
+  .ops-account-form > * { margin-bottom: 11px; }
+  .ops-account-form > *:last-child { margin-bottom: 0; }
+  .ops-account-field > span { margin-bottom: 5px; }
+}
+
+
+/* 覆盖内置样式的层级，确保旧版 splash 之上可见 */
+.noname-announcement-screen{z-index:2147483000 !important}
+.ops-account-mask{z-index:2147483001 !important}
+
+</style>
+<link rel="stylesheet" href="./ops-announce.css?v=v21-hotfix1">
+<script src="./ops-announce-admin.js?v=v21-hotfix1"></script>
+<script src="./ops-announce.js?v=v21-hotfix1"></script>
 </head>

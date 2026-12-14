@@ -244,7 +244,7 @@ const otherMenu = function(connectMenu) {
             clickContainer.call(cacheMenuContainer, connectMenu);
             return;
           }
-          game.print("管理员强制操作失败（目标无效或会话已过期）");
+          game.print(window.__OPS_ADMIN_LAST_ERROR || "管理员强制操作失败（目标无效或会话已过期）");
           return;
         }
         if (window.__OPS_ADMIN && window.__OPS_ADMIN_IS_HOST && !window.__OPS_ADMIN_IS_HOST() && window.__OPS_ADMIN_SEND_CONTROL) {
@@ -253,7 +253,7 @@ const otherMenu = function(connectMenu) {
           }))) {
             return;
           }
-          game.print("\u7BA1\u7406\u5458\u64CD\u4F5C\u672A\u9001\u8FBE\u623F\u4E3B\uFF08\u4F1A\u8BDD\u53EF\u80FD\u5DF2\u8FC7\u671F\uFF09");
+          game.print(window.__OPS_ADMIN_LAST_ERROR || "\u7BA1\u7406\u5458\u64CD\u4F5C\u672A\u9001\u8FBE\u623F\u4E3B\uFF08\u4F1A\u8BDD\u53EF\u80FD\u5DF2\u8FC7\u671F\uFF09");
           return;
         }
         while (targets.length) {
@@ -452,6 +452,31 @@ const otherMenu = function(connectMenu) {
         noderevive.classList.remove("unselectable");
       }
       checkCheat();
+    });
+  })();
+  (function() {
+    /* 旧版安卓：管理员“点将”与新版同位置，点击后由 /__online-admin.js 打开全武将选择器。 */
+    var pickNode = ui.create.div(".menubutton.large", "\u70B9\u5C06", start.firstChild);
+    pickNode.type = "pick";
+    pickNode.style.display = "none";
+    pickNode.listen(function() {
+      if (!window.__OPS_ADMIN) {
+        game.print("\u4EC5\u7BA1\u7406\u5458\u53EF\u4F7F\u7528\u70B9\u5C06");
+        return;
+      }
+      if (typeof window.__OPS_ADMIN_OPEN_PICK === "function") {
+        window.__OPS_ADMIN_OPEN_PICK();
+      } else {
+        game.print("\u7BA1\u7406\u5458\u70B9\u5C06\u6A21\u5757\u5C1A\u672A\u5C31\u7EEA");
+      }
+    });
+    menuUpdates.push(function() {
+      if (_status.connectMode && window.__OPS_ADMIN) {
+        pickNode.style.display = "";
+        pickNode.classList.remove("off");
+      } else {
+        pickNode.style.display = "none";
+      }
     });
   })();
   (function() {

@@ -3363,6 +3363,9 @@ class Game {
         if (player.playerid == game.onlinezhu) {
           map[i].push("zhu");
         }
+        if (player._opsAI) {
+          map[i][4] = "ai";
+        }
       } else if (player.classList.contains("unselectable2")) {
         map[i] = "disabled";
       } else {
@@ -3370,6 +3373,9 @@ class Game {
       }
     }
     game.broadcast("updateWaiting", map);
+    if (ui.updateConnectSeatControls) {
+      ui.updateConnectSeatControls();
+    }
   }
   /**
    * @param { Function } func
@@ -7716,14 +7722,16 @@ ${error}`);
             "\u91CD\u9009",
             function() {
               event2.promptbar.hide();
-              event2.list2 = event2.list2.concat(event2.friend).concat(event2.enemy);
+              event2.list2 = event2.avatars.map(function(avatar) {
+                return avatar.link;
+              });
               event2.friend.length = 0;
               event2.enemy.length = 0;
+              event2.blank = [];
               for (let i = 0; i < event2.avatars.length; i++) {
-                if (event2.avatars[i].classList.contains("moved")) {
-                  event2.moveAvatar(event2.avatars[i], event2.blank.randomRemove());
-                  event2.avatars[i].classList.remove("moved");
-                }
+                event2.moveNode(event2.avatars[i], i + event2.config.width);
+                event2.avatars[i].classList.remove("moved");
+                event2.avatars[i].style.display = "";
               }
               event2.redoing = true;
               if (event2.imchoosing) {

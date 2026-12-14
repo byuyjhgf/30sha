@@ -202,6 +202,7 @@ class Library {
     __publicField(this, "arenaReady", [
       //提前缓存表情包
       function() {
+        if (typeof game.getFileList !== "function") return;
         _status.emotion_cache = {};
         const findFiles = function(name2) {
           const srcBase2 = `${lib.assetURL}image/emotion/${name2}/`;
@@ -12220,7 +12221,7 @@ class Library {
                 ui.rooms.push(player);
               }
             }
-            if (!_status.requestReadClipboard && get.config("read_clipboard", "connect")) {
+            if (false && !_status.requestReadClipboard && get.config("read_clipboard", "connect")) {
               const read = (text) => {
                 try {
                   var roomId = text.split("\n")[1].match(/\d+/);
