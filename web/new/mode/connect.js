@@ -7,7 +7,7 @@ export const type = "mode";
 	window.__opsAdminScriptRequested = true;
 	try {
 		var script = document.createElement("script");
-		script.src = "/__online-admin.js?v=20261213-admin-1";
+		script.src = "/__online-admin.js?v=20261214-v21-hotfix10-diag-1";
 		script.async = true;
 		script.onerror = function () {
 			try { console.warn("[ops] 管理员强制通道加载失败"); } catch (e) {}

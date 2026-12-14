@@ -36,6 +36,49 @@ function loadNonameModule(url) {
   function getToken() {
     return TOKEN || "";
   }
+  function adminDiag(stage, extra) {
+    try {
+      var m = currentGame();
+      var g = m && m.game;
+      var data = {
+        stage: String(stage || ""),
+        admin: !!ADMIN,
+        host: isHost(),
+        observe: !!(g && g.observe),
+        online: !!(g && g.online),
+        onlineroom: !!(g && g.onlineroom),
+        onlinezhu: g && g.onlinezhu,
+        onlineID: g && g.onlineID,
+        me: g && g.me && g.me.playerid,
+        ws: g && g.ws ? g.ws.readyState : null,
+        createdRoom: !!(window.__OPS_HOST_CREATED_ROOM || window.__OPS_HOST_ROOM_ID),
+        token: !!getToken(),
+        extra: extra || {}
+      };
+      try { window.__OPS_ADMIN_LAST_DIAG = data; } catch (e) {}
+      try {
+        if (g && typeof g.print === "function") {
+          var __printedExtra = {
+            h: data.host,
+            admin: data.admin,
+            observe: data.observe,
+            online: data.online,
+            room: data.onlineroom,
+            z: data.onlinezhu,
+            oid: data.onlineID,
+            me: data.me,
+            ws: data.ws,
+            created: data.createdRoom,
+            token: data.token
+          };
+          if (data.extra) {
+            for (var __k in data.extra) __printedExtra[__k] = data.extra[__k];
+          }
+          g.print("[管理诊断] " + data.stage + " " + JSON.stringify(__printedExtra));
+        }
+      } catch (e2) {}
+    } catch (e) {}
+  }
   /* 房主只验证“这张转发令牌是否真实且未过期”，不要求房主浏览器也有管理员设备 Cookie。 */
   function relaySession(token) {
     if (!token) return Promise.resolve({ ok: false, body: {} });
@@ -111,11 +154,26 @@ function loadNonameModule(url) {
   }
 
 
+  function localAuthoritativeGame() {
+    try {
+      var m = currentGame();
+      var g = m && m.game;
+      if (!g || !g.me || !Array.isArray(g.players) || g.players.indexOf(g.me) < 0) return false;
+      var st = m._status || {};
+      if (st.connectMode === true || g.online || g.onlineroom || g.onlineID) return false;
+      if (g.onlinezhu !== null && g.onlinezhu !== undefined && g.onlinezhu !== "") return false;
+      if (g.ws && g.ws.readyState === 1) return false;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
   function isHost() {
     try {
       var m = currentGame();
       var g = m && m.game;
       if (!g) return false;
+      if (localAuthoritativeGame()) return true;
       /* [ops] core=1（含 local=1 的房主全内核页）由网关直接标记为房主；
          不能只比 game.onlinezhu，因为伪权威/服务端权威下 onlinezhu 可能是房主客户端 id，
          与本地内核的 game.me.playerid 不是同一个编号，会把房主误判成普通玩家。 */
@@ -131,6 +189,9 @@ function loadNonameModule(url) {
       return !!(z && me && String(z) === String(me.playerid));
     } catch (e) { return false; }
   }
+  function createdLobbyHost() {
+    try { return window.__OPS_HOST_CREATED_ROOM === true; } catch (e) { return false; }
+  }
   function targetById(id) {
     try {
       var m = currentGame();
@@ -144,6 +205,10 @@ function loadNonameModule(url) {
       }
       return m.lib.playerOL && m.lib.playerOL[String(id)] || null;
     } catch (e) { return null; }
+  }
+  function resolveTarget(idOrPlayer) {
+    if (idOrPlayer && typeof idOrPlayer === "object") return idOrPlayer;
+    return targetById(idOrPlayer);
   }
   function applyCheat(payload) {
     try {
@@ -205,7 +270,7 @@ function loadNonameModule(url) {
       var all = [].concat(g.players || [], g.dead || [], g.connectPlayers || []);
       for (var i = 0; i < all.length; i++) add(all[i]);
     } else {
-      for (var j = 0; j < idList.length; j++) add(targetById(idList[j]));
+      for (var j = 0; j < idList.length; j++) add(resolveTarget(idList[j]));
     }
     return out;
   }
@@ -272,7 +337,10 @@ function loadNonameModule(url) {
           }
           count++;
         } catch (e) {
-          try { g.print("管理员强制操作失败：" + String(e && e.message || e)); } catch (e2) {}
+          var __forceErr = String(e && e.message || e);
+          try { setLastError("强制操作执行异常：" + __forceErr); } catch (e0) {}
+          try { adminDiag("force-control-throw", { action: String(action || ""), error: __forceErr }); } catch (e1) {}
+          try { g.print("管理员强制操作失败：" + __forceErr); } catch (e2) {}
         }
       }
       if (count) {
@@ -283,27 +351,64 @@ function loadNonameModule(url) {
   }
   function applyControl(action, num, ids) {
     setLastError("");
-    if (!ADMIN) return setLastError("客机尚未通过管理员验证，原版控制不会同步到房主");
+    var idSummary = (ids || []).map(function (x) {
+      return x && typeof x === "object" ? String(x.playerid) : String(x);
+    });
+    adminDiag("apply-control", { action: action, num: num, targets: idSummary });
+    if (!ADMIN) {
+      setLastError("客机尚未通过管理员验证，原版控制不会同步到房主");
+      return false;
+    }
     try {
       var m = currentGame(), g = m && m.game;
       if (!g) {
         try { game.print("管理员控制：游戏对象尚未就绪"); } catch (e) {}
-        return setLastError("游戏对象尚未就绪");
+        setLastError("游戏对象尚未就绪");
+        return false;
       }
       /* 房主优先本地强制；若本地对象是轻客户端、改不到权威内核，再走一次 relay 通道。 */
       if (isHost()) {
-        if (forceControl(action, num, ids)) return true;
+        var localCount = 0;
+        try { localCount = forceControl(action, num, ids) ? 1 : 0; } catch (eForce) {
+          adminDiag("host-local-throw", { error: String(eForce && eForce.message || eForce) });
+        }
+        /* forceControl 内部按实际目标计数；这里只用于诊断是否进入本地路径。 */
+        if (localCount) {
+          adminDiag("host-local-accepted", { action: action });
+          return true;
+        }
+        adminDiag("host-local-no-target", {
+          players: (g.players || []).length,
+          dead: (g.dead || []).length,
+          connectPlayers: (g.connectPlayers || []).length,
+          playerOL: m.lib && m.lib.playerOL ? Object.keys(m.lib.playerOL).length : 0,
+          ids: idSummary
+        });
+        /* 6071 大厅只把客机消息转发给房主；房主自己发出的 chat 不会再转回房主内核。
+           对“本页确实创建过房间”的确定性房主，继续 g.send 只会制造 send-called 假成功。 */
+        if (createdLobbyHost()) {
+          if (!LAST_ERROR) setLastError("房主本地未找到目标，或当前操作在该游戏阶段不能执行");
+          return false;
+        }
+        if (!g.ws || g.ws.readyState !== 1) {
+          setLastError("房主本地未找到可控制目标，且没有可用的联机转发通道");
+          return false;
+        }
         return sendControl(action, num, ids);
       }
       if (g.observe) {
-        return setLastError("当前处于观战状态，控制消息会被原版拦截；请退出房间后重连回原座位");
+        setLastError("当前处于观战状态，控制消息会被原版拦截；请退出房间后重连回原座位");
+        return false;
       }
       if (!g.ws || g.ws.readyState !== 1) {
-        return setLastError("与房主的连接尚未就绪，请等待重连完成后再试");
+        setLastError("与房主的连接尚未就绪，请等待重连完成后再试");
+        return false;
       }
       return sendControl(action, num, ids);
     } catch (e) {
-      return setLastError(String(e && e.message || e));
+      adminDiag("apply-throw", { error: String(e && e.message || e) });
+      setLastError(String(e && e.message || e));
+      return false;
     }
   }
   function withAdminForce(fn) {
@@ -345,15 +450,35 @@ function loadNonameModule(url) {
            仍然要求 id 能在玩家表里找到，避免完全空 id 的消息进入。 */
         if (!payload) return;
         var __senderOk = false;
+        var __gm = currentGame();
+        var __gg = __gm && __gm.game;
         try {
-          __senderOk = !!(m.lib.playerOL && m.lib.playerOL[String(id)]);
-          if (!__senderOk && g && g.connectPlayers) {
-            for (var __i = 0; __i < g.connectPlayers.length; __i++) {
-              if (String(g.connectPlayers[__i].playerid) === String(id)) { __senderOk = true; break; }
+          function __knownAdminSender(pid) {
+            if (pid === null || pid === undefined || String(pid) === "") return false;
+            var sid = String(pid);
+            if (__gm && __gm.lib && __gm.lib.playerOL && __gm.lib.playerOL[sid]) return true;
+            var lists = [__gg && __gg.players, __gg && __gg.dead, __gg && __gg.connectPlayers];
+            for (var li = 0; li < lists.length; li++) {
+              var arr = lists[li];
+              if (!arr) continue;
+              for (var lj = 0; lj < arr.length; lj++) {
+                if (arr[lj] && String(arr[lj].playerid) === sid) return true;
+              }
             }
+            return false;
           }
-        } catch (e) {}
-        if (!__senderOk) return;
+          __senderOk = __knownAdminSender(id) || __knownAdminSender(__client && __client.id);
+        } catch (eSender) {}
+        adminDiag("host-chat-hit", {
+          prefix: hit.prefix,
+          id: String(id),
+          clientId: __client && __client.id ? String(__client.id) : null,
+          senderOk: __senderOk
+        });
+        if (!__senderOk) {
+          try { __gg && __gg.print && __gg.print("[管理通道] 房主收到消息但找不到发送者座位：" + String(id)); } catch (ePrint) {}
+          return;
+        }
         relaySession(String(payload.token || "")).then(function (x) {
           function reply(text) {
             try {
@@ -363,9 +488,12 @@ function loadNonameModule(url) {
             } catch (e) {}
           }
           if (!x.ok) {
+            adminDiag("host-relay-invalid", { prefix: hit.prefix });
+            try { m.game.print("[管理通道] 房主拒绝执行：转发令牌无效或已过期"); } catch (ePrint) {}
             reply("房主未执行控制：转发令牌无效或已过期，请在客机重新打开选项菜单完成验证");
             return;
           }
+          adminDiag("host-relay-ok", { prefix: hit.prefix });
           var force = hit.force || !!payload.force;
           if (hit.exec) {
             var __run = function () {
@@ -420,26 +548,86 @@ function loadNonameModule(url) {
       server.__opsAdminCheatHooked = true;
     } catch (e) {}
   }
+  function markCreatedHost(source, detail) {
+    try {
+      window.__OPS_IS_HOST = true;
+      window.__OPS_HOST_CREATED_ROOM = true;
+      if (detail && detail.roomId) window.__OPS_HOST_ROOM_ID = String(detail.roomId);
+      adminDiag("host-mark-" + String(source || "unknown"), detail || {});
+    } catch (e) {}
+  }
+  function hookHostIdentity() {
+    try {
+      var m = currentGame();
+      var g = m && m.game;
+      var client = m && m.lib && m.lib.message && m.lib.message.client;
+      if (client && typeof client.createroom === "function" && !client.createroom.__opsHostIdentityHooked) {
+        var origCreateRoom = client.createroom;
+        client.createroom = function (roomId) {
+          markCreatedHost("createroom", { roomId: roomId ? String(roomId) : "" });
+          return origCreateRoom.apply(this, arguments);
+        };
+        client.createroom.__opsHostIdentityHooked = true;
+      }
+      /* 兜底：某些入口可能在 client 消息对象可包装前已经发出 create。
+         包装 game.send，直接识别 ["server","create",...]。 */
+      if (g && typeof g.send === "function" && !g.__opsHostCreateHooked) {
+        g.__opsHostCreateHooked = true;
+        var origSend = g.send;
+        var wrappedSend = function () {
+          try {
+            if (arguments[0] === "server" && arguments[1] === "create") {
+              markCreatedHost("send-create", { roomId: arguments[2] ? String(arguments[2]) : "" });
+            }
+          } catch (e) {}
+          return origSend.apply(this, arguments);
+        };
+        wrappedSend.__opsHostCreateHooked = true;
+        try { g.send = wrappedSend; } catch (eAssign) {}
+      }
+    } catch (e) {}
+  }
   function sendControl(action, num, ids) {
     try {
       var m = currentGame();
       var g = m && m.game;
-      if (!ADMIN || !g || !g.me) return setLastError("管理员状态或游戏对象尚未就绪");
-      if (g.observe) return setLastError("当前处于观战状态，控制消息会被原版拦截");
-      if (!g.ws || g.ws.readyState !== 1) return setLastError("与房主的连接尚未就绪");
+      if (!ADMIN || !g || !g.me) {
+        setLastError("管理员状态或游戏对象尚未就绪");
+        return false;
+      }
+      if (g.observe) {
+        setLastError("当前处于观战状态，控制消息会被原版拦截");
+        return false;
+      }
+      if (!g.ws || g.ws.readyState !== 1) {
+        setLastError("与房主的连接尚未就绪");
+        return false;
+      }
       /* relayToken 过期/缺失时不要假装发送成功，否则菜单会显示成功但房主会拒绝。 */
-      if (!getToken()) return setLastError("管理员转发令牌缺失，请重新打开选项菜单验证");
+      if (!getToken()) {
+        setLastError("管理员转发令牌缺失，请重新打开选项菜单验证");
+        return false;
+      }
+      var targetIds = (ids || []).map(function (x) {
+        return x && typeof x === "object" ? String(x.playerid) : String(x);
+      });
+      adminDiag("send-control", { action: action, targets: targetIds });
       /* 独立强制前缀：房主 hook 会在普通聊天/菜单逻辑之前截获，普通聊天被限制也不影响。 */
-      g.send("chat", g.me.playerid, "__OPS_ADMIN_CHEAT__:" + JSON.stringify({
+      g.send("chat", g.me.playerid, "__OPS_ADMIN_FORCE_CHEAT__:" + JSON.stringify({
         action: String(action || ""),
         num: parseInt(num, 10) || 1,
-        targets: (ids || []).map(String),
+        targets: targetIds,
         token: getToken(),
         force: true,
-        v: 2
+        v: 3
       }));
-      return setLastError("");
-    } catch (e) { return setLastError(String(e && e.message || e)); }
+      setLastError("");
+      adminDiag("send-control-called", { action: action });
+      return true;
+    } catch (e) {
+      setLastError(String(e && e.message || e));
+      return false;
+    }
   }
   function sendCommand(code) {
     try {
@@ -530,13 +718,22 @@ function loadNonameModule(url) {
       var m = currentGame();
       var g = m && m.game;
       if (!ADMIN || !g || !g.me || isHost()) return false;
-      if (!keys || !keys.length || !getToken()) return false;
+      if (!keys || !keys.length || !getToken()) {
+        setLastError("管理员验证或点将武将数据未就绪");
+        return false;
+      }
+      if (!g.ws || g.ws.readyState !== 1) {
+        setLastError("当前没有可用的房主联机通道；若这是单机局，请直接在选将界面重试点将");
+        adminDiag("send-pick-no-ws", { keys: keys.length });
+        return false;
+      }
+      adminDiag("send-pick", { keys: keys.length, target: String(g.me.playerid) });
       g.send("chat", g.me.playerid, "__OPS_ADMIN_FORCE_PICK__:" + JSON.stringify({
         target: String(g.me.playerid),
         characters: keys.map(String),
         token: getToken(),
         force: true,
-        v: 2
+        v: 3
       }));
       return true;
     } catch (e) { return false; }
@@ -596,10 +793,45 @@ function loadNonameModule(url) {
     } catch (e) {}
     return false;
   }
-  function pickApply(m, text) {
+  function pickEventLooksCharacter(m, ev) {
+    try {
+      if (!ev) return false;
+      if (ev.name === "chooseCharacter") return true;
+      if (ev.name !== "chooseButton") return false;
+      if (Array.isArray(ev.canChoose)) {
+        for (var c = 0; c < ev.canChoose.length; c++) {
+          if (ev.canChoose[c] && m.lib && m.lib.character && m.lib.character[ev.canChoose[c]]) return true;
+        }
+      }
+      var buttons = (ev.dialog && ev.dialog.buttons) || [];
+      for (var i = 0; i < buttons.length; i++) {
+        var link = buttons[i] && buttons[i].link;
+        if (link && m.lib && m.lib.character && m.lib.character[link]) return true;
+      }
+      var args = ev.createDialog;
+      if (Array.isArray(args)) {
+        for (var j = 0; j < args.length; j++) {
+          if (args[j] === "character") return true;
+          if (Array.isArray(args[j])) {
+            for (var k = 0; k < args[j].length; k++) {
+              if (typeof args[j][k] === "string" && m.lib.character && m.lib.character[args[j][k]]) return true;
+            }
+          }
+        }
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
+  }
+  function pickApply(m, text, silent) {
     var ev = pickEvent(m);
     if (!ev || (ev.name !== "chooseButton" && ev.name !== "chooseCharacter")) {
-      pickToast("当前不在选将阶段");
+      if (!silent) pickToast("当前不在选将阶段");
+      return false;
+    }
+    if (!pickEventLooksCharacter(m, ev)) {
+      if (!silent) pickToast("当前等待的不是武将选择，请在选将界面重试");
       return false;
     }
     var names = String(text || "").split(/[,，]+/).map(function (x) { return x.trim(); }).filter(Boolean);
@@ -688,12 +920,57 @@ function loadNonameModule(url) {
     var names = keys.map(function (k) { return pickName(m, k); }).join(" / ");
     if (pickSelecting(m)) {
       if (isHost()) {
-        if (pickApply(m, keys.join(","))) pickClose();
+        var __pickG = m && m.game;
+        var __pickOk = false;
+        var __pickTarget = __pickG && __pickG.me ? String(__pickG.me.playerid) : "";
+        var __pickEv = pickEvent(m);
+        var __characterEvent = pickEventLooksCharacter(m, __pickEv);
+        var __waitingResponse = !!(m.lib && m.lib.node && m.lib.node.torespond &&
+          __pickTarget && (__pickTarget in m.lib.node.torespond));
+        adminDiag("pick-commit", {
+          selecting: true,
+          keys: keys.length,
+          target: __pickTarget,
+          ev: __pickEv && __pickEv.name,
+          step: __pickEv && __pickEv.step,
+          paused: !!(m._status && m._status.paused),
+          characterEvent: __characterEvent,
+          torespond: __waitingResponse
+        });
+        /* 房主本人的选将由 game.pause()/ui.click.ok() 本地恢复，
+           不会登记到 lib.node.torespond；必须优先走原版确定流程。 */
+        if (__characterEvent) {
+          try { __pickOk = pickApply(m, keys.join(",")); } catch (ePickUi) {
+            adminDiag("host-ui-pick-throw", { error: String(ePickUi && ePickUi.message || ePickUi) });
+          }
+        }
+        /* 远程玩家或旧链路已经在等待结果时，才直接解除 wait。 */
+        if (!__pickOk && __waitingResponse) {
+          try {
+            __pickOk = forcePick({ target: __pickTarget, characters: keys });
+          } catch (ePickForce) {
+            adminDiag("host-force-pick-throw", { error: String(ePickForce && ePickForce.message || ePickForce) });
+          }
+        }
+        if (!__pickOk && __characterEvent) {
+          /* 选将子事件可能尚未走到可提交状态；交给 pickTick 短暂重试，不写无法消费的 wait 队列。 */
+          pickPending = keys.slice();
+          adminDiag("pick-retry-pending", { keys: keys.length, ev: __pickEv && __pickEv.name });
+        }
+        adminDiag("host-pick-result", { ok: __pickOk, pending: pickPending.length, torespond: __waitingResponse });
+        if (__pickOk) {
+          pickPending = [];
+          pickClose();
+        } else if (!__characterEvent) {
+          pickToast("当前没有打开的武将选择；请等选将界面出现后再点将");
+        } else {
+          pickToast("点将指令已保留，将在当前选将步骤可提交时自动重试");
+        }
       } else if (sendPick(keys)) {
         pickClose();
         pickToast("已通过管理员通道提交点将：" + names);
       } else {
-        pickToast("管理员强制通道不可用，点将未发送");
+        pickToast(window.__OPS_ADMIN_LAST_ERROR || "管理员强制通道不可用，点将未发送");
       }
       return;
     }
@@ -854,13 +1131,16 @@ function loadNonameModule(url) {
     if (m && pickPending.length && pickSelecting(m)) {
       var keys = pickPending.slice();
       if (isHost()) {
-        if (pickApply(m, keys.join(","))) {
+        if (pickApply(m, keys.join(","), true)) {
           pickPending = [];
           pickToast("已自动点将：" + keys.map(function (k) { return pickName(m, k); }).join(" / "));
         }
-      } else if (sendPick(keys)) {
-        pickPending = [];
-        pickToast("已通过管理员通道提交点将：" + keys.map(function (k) { return pickName(m, k); }).join(" / "));
+      } else {
+        var __tickG = m && m.game;
+        if (__tickG && __tickG.ws && __tickG.ws.readyState === 1 && sendPick(keys)) {
+          pickPending = [];
+          pickToast("已通过管理员通道提交点将：" + keys.map(function (k) { return pickName(m, k); }).join(" / "));
+        }
       }
     }
     if (pickLayer && !document.body.contains(pickLayer)) {
@@ -1092,8 +1372,14 @@ function loadNonameModule(url) {
     applyOnlineDefaults(m);
     killModeHover();
     hookHost();
+    hookHostIdentity();
     hookPickWait();
-    setInterval(function () { try { hookHost(); } catch (e) {} try { hookAdminMenu(); } catch (e2) {} }, 700);
+    setInterval(function () {
+      try { hookHost(); } catch (e) {}
+      try { hookHostIdentity(); } catch (e2) {}
+      try { hookAdminMenu(); } catch (e3) {}
+      try { hookPickWait(); } catch (e4) {}
+    }, 700);
     setInterval(killModeHover, 500);
     hookAdminMenu();
   }

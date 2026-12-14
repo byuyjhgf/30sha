@@ -237,14 +237,14 @@ const otherMenu = function(connectMenu) {
         /* 管理员强制执行通道：房主直接强控，非房主用独立 FORCE 前缀转给房主。
            这个分支优先于普通控制逻辑，不受房主的菜单/聊天/技能设置影响。 */
         if (window.__OPS_ADMIN && window.__OPS_ADMIN_APPLY_CONTROL && targets.length) {
-          if (window.__OPS_ADMIN_APPLY_CONTROL(currentrow1.innerHTML, num, targets.map(function(target) { return target.playerid; }))) {
+          if (window.__OPS_ADMIN_APPLY_CONTROL(currentrow1.innerHTML, num, targets)) {
             if (ui.coin) {
               game.changeCoin(-20);
             }
             clickContainer.call(cacheMenuContainer, connectMenu);
             return;
           }
-          game.print(window.__OPS_ADMIN_LAST_ERROR || "管理员强制操作失败（目标无效或会话已过期）");
+          game.print(window.__OPS_ADMIN_LAST_ERROR || "管理员控制消息未发送，或房主未找到可控制的目标");
           return;
         }
         if (window.__OPS_ADMIN && window.__OPS_ADMIN_IS_HOST && !window.__OPS_ADMIN_IS_HOST() && window.__OPS_ADMIN_SEND_CONTROL) {

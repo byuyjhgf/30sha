@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>管理员登录 · 30杀</title>
+<style>
+html,body{margin:0;min-height:100%;background:#0b0d12;color:#f4f1e8;font-family:system-ui,-apple-system,"Noto Sans SC",sans-serif}
+body{display:flex;align-items:center;justify-content:center;min-height:100dvh}
+.admin-boot{font-size:14px;color:#b9b4a8;padding:24px;text-align:center;line-height:1.8}
+.admin-boot a{color:#c9a45c}
+</style>
+</head>
+<body>
+<div class="admin-boot">正在打开管理员登录…</div>
+<script src="/__online-admin.js?v=20261215-v21-hotfix14-hostpick-2"></script>
+<script>
+(function(){
+  function fail(msg){var el=document.querySelector('.admin-boot');if(el){el.innerHTML='管理员入口加载失败：'+msg+'<br><a href="/single2/">返回公告页</a>';el.style.display='block';}}
+  window.addEventListener('load', function(){
+    setTimeout(function(){
+      try {
+        if (!window.NonameAdmin || typeof NonameAdmin.openAnnouncement !== 'function') throw new Error('管理员脚本未加载');
+        var boot=document.querySelector('.admin-boot'); if(boot) boot.style.display='none';
+        NonameAdmin.openAnnouncement();
+      } catch(e) { fail((e && e.message) || '未知错误'); }
+    }, 120);
+  });
+})();
+</script>
+</body>
+</html>

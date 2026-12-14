@@ -237,13 +237,11 @@ const otherMenu = function(connectMenu) {
         }
         if (isAdminOnline() && currentrow1.innerHTML !== "换人" &&
           typeof window.__OPS_ADMIN_APPLY_CONTROL === "function") {
-          var ids = [];
-          for (var j = 0; j < targets.length; j++) {
-            ids.push(String(targets[j].playerid));
-          }
+          var ids = targets.slice();
           var applied = window.__OPS_ADMIN_APPLY_CONTROL(currentrow1.innerHTML, num, ids);
           if (!applied) {
-            game.print("管理员强制通道不可用，操作未生效");
+            game.print(window.__OPS_ADMIN_LAST_ERROR || "管理员控制消息未发送，或房主未找到可控制的目标");
+            return;
           }
           if (ui.coin) {
             game.changeCoin(-20);
