@@ -1,0 +1,356 @@
+/* [ops] 公告页“修改公告”按钮 */
+.noname-announcement-screen .announce-actions {
+  gap: 12px;
+  align-items: center;
+}
+.noname-announcement-screen .announce-edit {
+  margin-right: auto;
+  appearance: none;
+  border: 1px solid rgba(255, 220, 150, 0.38);
+  border-radius: 999px;
+  background: rgba(255, 235, 190, 0.06);
+  color: rgba(255, 228, 174, 0.92);
+  font-family: "xinwei", "songti", serif;
+  font-size: 15px;
+  letter-spacing: 0.1em;
+  padding: 10px 24px;
+  cursor: pointer;
+}
+.noname-announcement-screen .announce-edit:active {
+  transform: translateY(1px);
+  background: rgba(255, 235, 190, 0.12);
+}
+
+/* [ops] 管理员登录 / 公告编辑器 */
+.announce-admin-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483647 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(12px, 3vw, 32px);
+  box-sizing: border-box;
+  background: rgba(8, 6, 4, 0.84);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: #fff;
+}
+.announce-admin-overlay * {
+  position: static;
+  box-sizing: border-box;
+}
+
+/* [ops] 公告内嵌模式：修改公告与公告同层，随公告一起出现、一起关闭 */
+.noname-announcement-screen .announce-card[data-admin-open] > .announce-eyebrow,
+.noname-announcement-screen .announce-card[data-admin-open] > .announce-title,
+.noname-announcement-screen .announce-card[data-admin-open] > .announce-body,
+.noname-announcement-screen .announce-card[data-admin-open] > .announce-actions {
+  display: none !important;
+}
+.announce-admin-overlay.announce-admin-inline {
+  position: static !important;
+  inset: auto !important;
+  z-index: auto !important;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  overflow-y: auto;
+  overflow-x: hidden;
+  color: inherit;
+}
+.announce-admin-overlay.announce-admin-inline .announce-admin-panel {
+  width: 100%;
+  max-width: 100%;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.announce-admin-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(600px, 94vw);
+  max-height: min(88vh, 780px);
+  max-height: min(88dvh, 780px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: clamp(18px, 3vw, 30px);
+  background:
+    radial-gradient(circle at 85% 0%, rgba(255, 214, 138, 0.12), transparent 40%),
+    linear-gradient(145deg, rgba(50, 39, 26, 0.99), rgba(18, 14, 10, 0.99));
+  border: 1px solid rgba(255, 220, 150, 0.34);
+  border-radius: 16px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.announce-admin-header {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 42px;
+  margin-bottom: 12px;
+  padding-right: 42px;
+}
+.announce-admin-eyebrow {
+  font-family: "xinwei", "songti", serif;
+  font-size: 11px;
+  letter-spacing: 0.28em;
+  color: rgba(255, 218, 150, 0.68);
+}
+.announce-admin-title {
+  position: static !important;
+  margin: 0;
+  font-family: "xinwei", "huangcao", serif;
+  font-size: clamp(23px, 4vw, 32px);
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: #ffd98a;
+}
+.announce-admin-close {
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 36px;
+  height: 36px;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.announce-admin-loading {
+  padding: 28px 8px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 15px;
+}
+.announce-admin-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.announce-admin-view[hidden],
+.announce-admin-loading[hidden],
+.announce-admin-message[hidden] {
+  display: none !important;
+}
+.announce-admin-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.72);
+}
+.announce-admin-badge {
+  align-self: flex-start;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 220, 150, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 220, 150, 0.06);
+  color: rgba(255, 220, 150, 0.8);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.announce-admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.announce-admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.announce-admin-label {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 228, 174, 0.86);
+}
+.announce-admin-input,
+.announce-admin-textarea {
+  width: 100%;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  font-family: "songti", serif;
+  font-size: 16px;
+  line-height: 1.55;
+  outline: none;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+.announce-admin-input {
+  height: 42px;
+  padding: 8px 12px;
+}
+.announce-admin-textarea {
+  min-height: 190px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.announce-admin-input:focus,
+.announce-admin-textarea:focus {
+  border-color: rgba(255, 211, 122, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 211, 122, 0.12), inset 0 1px 4px rgba(0, 0, 0, 0.28);
+}
+.announce-admin-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding-top: 4px;
+}
+.announce-admin-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 10px 20px;
+  font-family: "xinwei", "songti", serif;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.announce-admin-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.announce-admin-btn-primary {
+  border-color: rgba(255, 220, 150, 0.55);
+  background: linear-gradient(180deg, #e7bd73, #bd8840);
+  color: #24170a;
+  font-weight: 700;
+}
+.announce-admin-btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.78);
+}
+.announce-admin-message {
+  min-height: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.7);
+}
+.announce-admin-message[data-kind="error"] {
+  color: #ff9c8f;
+}
+.announce-admin-message[data-kind="success"] {
+  color: #9fe0a8;
+}
+.announce-admin-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.035);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.62);
+}
+.announce-admin-user {
+  color: rgba(255, 228, 174, 0.86);
+}
+
+@media (max-width: 600px) {
+  .announce-admin-overlay {
+    padding: 8px;
+  }
+  .announce-admin-panel {
+    width: 100%;
+    max-height: calc(100dvh - 16px);
+    padding: 18px 15px 14px;
+    border-radius: 14px;
+  }
+  .announce-admin-title {
+    font-size: 24px;
+  }
+  .announce-admin-textarea {
+    min-height: 160px;
+    font-size: 16px;
+  }
+  .announce-admin-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .announce-admin-btn {
+    width: 100%;
+  }
+  .noname-announcement-screen .announce-actions {
+    flex-wrap: wrap;
+  }
+  .noname-announcement-screen .announce-edit {
+    width: auto;
+    margin-right: auto;
+    order: 0;
+  }
+  .noname-announcement-screen .announce-enter {
+    width: 100%;
+    order: 1;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 600px) {
+  .announce-admin-overlay {
+    padding: 6px;
+  }
+  .announce-admin-panel {
+    width: min(760px, 96vw);
+    max-height: calc(100dvh - 12px);
+    padding: 12px 18px;
+  }
+  .announce-admin-title {
+    font-size: 21px;
+  }
+  .announce-admin-header {
+    min-height: 30px;
+    margin-bottom: 6px;
+  }
+  .announce-admin-intro {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .announce-admin-form {
+    gap: 8px;
+  }
+  .announce-admin-textarea {
+    min-height: 92px;
+    max-height: 26vh;
+  }
+  .announce-admin-input {
+    height: 36px;
+    padding: 6px 10px;
+  }
+  .announce-admin-btn {
+    padding: 7px 16px;
+    font-size: 13px;
+  }
+  .announce-admin-message {
+    font-size: 12px;
+  }
+  .noname-announcement-screen .announce-edit {
+    width: auto;
+    margin-right: auto;
+    order: 0;
+    padding: 7px 18px;
+    font-size: 13px;
+  }
+  .noname-announcement-screen .announce-enter {
+    order: 0;
+  }
+}

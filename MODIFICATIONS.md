@@ -2,6 +2,14 @@
 
 本文件记录相对上游无名杀的主要修改。详细构建和运行说明见 `README.md`。
 
+## 2026-12-15 V21 基准快照（热修 14）
+
+- 新增 `web/new`、`web/old`、`web/old_single`、`web/shared` 的完整非媒体运行时代码（JS/JSON/CSS/HTML/字体/运行时依赖），与线上静态根核对一致。
+- 新增 `server/noname-vanilla`、`server/noname-server`、`server/noname-hub` 三套服务端当前源码；旧的平铺 `server/lobby.js`、`online-room.js`、`room-service.py` 已被目录取代。
+- 新增 `apk/` 壳工程、构建脚本、适配工具链与壳加载页；不含成品 APK、构建产物、签名密钥和含口令脚本。
+- 服务端首次初始化默认口令改为环境变量/随机密码，详见 `docs/release-v21-baseline-20261215.md`。
+- 校验值、目录映射、`bundled.json` 停在热修 13、热修 9–12 待回归等限制见上述基准文档。
+
 ## 联机生命周期与退出
 
 - 房主退出或掉线时，大厅向客机发送空 `roomlist`，不再发送 `selfclose`，避免客机反复重连旧房。

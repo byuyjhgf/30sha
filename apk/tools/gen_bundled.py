@@ -30,7 +30,10 @@ for prefix in ("new", "old", "old_single", "shared"):
     for p in sorted(base.rglob("*")):
         if not p.is_file() or skip(p):
             continue
-        rel = p.relative_to(base).as_posix()
+        rel_obj = p.relative_to(base)
+        if any(part.startswith('.') for part in rel_obj.parts):
+            continue
+        rel = rel_obj.as_posix()
         files[f"{prefix}/{rel}"] = sha(p)
 
 for name in ("launcher.html", "update.html"):

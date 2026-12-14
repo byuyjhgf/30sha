@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>运营管理 · 无名杀</title>
+<style>
+  :root{
+    --bg:#14100d; --panel:#1c1713; --panel2:#221c17; --line:rgba(200,170,110,.18);
+    --text:#e6dac2; --muted:#9a8b74; --accent:#c9a45c; --accent2:#e0bc7a;
+    --ok:#6fbf73; --warn:#d98b4a; --err:#d96a5c;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--text);
+    font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex; flex-direction:column;
+  }
+  body.embed{background:var(--bg)}
+  header{
+    padding:14px 18px; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    background:linear-gradient(180deg,#1e1813,#171310);
+  }
+  header h1{font-size:16px; margin:0; font-weight:600; letter-spacing:.04em}
+  header .sub{color:var(--muted); font-size:12px; margin-left:8px}
+  main{flex:1; overflow:auto; padding:16px 18px 40px; -webkit-overflow-scrolling:touch}
+  .wrap{max-width:680px; margin:0 auto}
+
+  /* 登录 */
+  .login{max-width:340px; margin:12vh auto 0; text-align:center}
+  .login h2{font-size:19px; margin:0 0 6px; font-weight:600}
+  .login p{color:var(--muted); font-size:12px; margin:0 0 22px}
+  .login input{width:100%; margin-bottom:10px}
+  .login .btn{width:100%; margin-top:6px; padding:11px}
+  .err{color:var(--err); font-size:12px; min-height:18px; margin-top:8px}
+
+  /* 表单 */
+  .group{margin-bottom:18px; border:1px solid var(--line); border-radius:10px; overflow:hidden; background:var(--panel)}
+  .group > .gh{
+    padding:10px 14px; font-size:12.5px; letter-spacing:.08em; color:var(--accent2);
+    background:var(--panel2); border-bottom:1px solid var(--line);
+  }
+  .row{display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid rgba(200,170,110,.07)}
+  .row:last-child{border-bottom:0}
+  .row label{flex:0 0 138px; color:var(--muted); font-size:12.5px}
+  .row .ctl{flex:1; min-width:0}
+  input[type=text],input[type=password],input[type=number],select,textarea{
+    width:100%; background:#100d0a; color:var(--text); border:1px solid var(--line);
+    border-radius:7px; padding:8px 10px; font:inherit; outline:none;
+  }
+  input:focus,select:focus,textarea:focus{border-color:rgba(201,164,92,.55)}
+  textarea{resize:vertical; min-height:62px}
+  .switch{position:relative; width:44px; height:24px; flex:0 0 auto}
+  .switch input{opacity:0; width:0; height:0; position:absolute}
+  .switch span{
+    position:absolute; inset:0; border-radius:24px; background:#3a322a; transition:.2s; cursor:pointer;
+  }
+  .switch span::after{
+    content:""; position:absolute; width:18px; height:18px; border-radius:50%;
+    background:#cbbfa8; top:3px; left:3px; transition:.2s;
+  }
+  .switch input:checked + span{background:rgba(201,164,92,.75)}
+  .switch input:checked + span::after{transform:translateX(20px); background:#1a1510}
+
+  .bar{
+    position:sticky; bottom:0; padding:12px 18px; display:flex; gap:10px;
+    background:linear-gradient(180deg,rgba(20,16,13,0),rgba(20,16,13,.96) 40%);
+    border-top:1px solid var(--line); margin-top:8px;
+  }
+  .btn{
+    flex:1; padding:10px 16px; border-radius:8px; border:1px solid var(--line);
+    background:#241d17; color:var(--text); font:inherit; cursor:pointer;
+  }
+  .btn.primary{background:linear-gradient(180deg,#c9a45c,#a9853f); color:#1b1409; border-color:#c9a45c; font-weight:600}
+  .btn:active{transform:translateY(1px)}
+  .toast{
+    position:fixed; left:50%; bottom:74px; transform:translateX(-50%) translateY(10px);
+    background:rgba(30,24,18,.96); border:1px solid var(--line); color:var(--text);
+    padding:9px 16px; border-radius:9px; font-size:13px; opacity:0; pointer-events:none;
+    transition:.25s; z-index:99; box-shadow:0 8px 30px rgba(0,0,0,.5);
+  }
+  .toast.show{opacity:1; transform:translateX(-50%) translateY(0)}
+  .toast.ok{border-color:rgba(111,191,115,.5)}
+  .toast.bad{border-color:rgba(217,106,92,.6)}
+  .hint{color:var(--muted); font-size:11.5px; margin-top:4px}
+  @media (max-width:520px){
+    main{padding:12px 12px 32px}
+    header{padding:11px 14px}
+    header h1{font-size:15px}
+    header .sub{display:none}
+    .row{flex-wrap:wrap;gap:6px;padding:9px 12px}
+    .row label{flex:1 0 100%;font-size:12px}
+    .row .ctl{flex:1 0 100%}
+    .login{max-width:none;margin:8vh auto 0}
+    .bar{padding:10px 12px;gap:8px}
+    .btn{padding:9px 10px;font-size:13px}
+  }
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 style="display:inline">运营管理</h1><span class="sub" id="hdrSub">无名杀 · 独立服务端</span></div>
+  <div id="hdrRight"></div>
+</header>
+<main>
+  <div class="wrap">
+    <!-- 登录 -->
+    <section id="loginView" class="login hidden">
+      <h2>管理员登录</h2>
+      <p>登录后可修改站点与联机参数</p>
+      <input id="lgUser" type="text" placeholder="账号" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input id="lgPass" type="password" placeholder="密码" autocomplete="current-password">
+      <button class="btn primary" id="lgBtn">登录</button>
+      <div class="err" id="lgErr"></div>
+    </section>
+
+    <!-- 后台 -->
+    <section id="adminView" class="hidden">
+      <div class="group">
+        <div class="gh">站点</div>
+        <div class="row"><label>站点名</label><div class="ctl"><input type="text" data-p="siteName"></div></div>
+        <div class="row"><label>副标题</label><div class="ctl"><input type="text" data-p="subtitle"></div></div>
+        <div class="row"><label>欢迎语</label><div class="ctl"><input type="text" data-p="welcome" placeholder="可选，显示在首页"></div></div>
+        <div class="row"><label>空闲停止(分钟)</label><div class="ctl"><input type="number" min="1" max="240" data-p="idleMinutes"></div></div>
+      </div>
+
+      <div class="group">
+        <div class="gh">公告</div>
+        <div class="row"><label>公告内容</label><div class="ctl"><textarea data-p="announcement" placeholder="留空则不显示公告条"></textarea></div></div>
+        <div class="row"><label>公告级别</label><div class="ctl">
+          <select data-p="announcementLevel"><option value="info">普通</option><option value="warn">警告（红色）</option></select>
+        </div></div>
+      </div>
+
+      <div class="group">
+        <div class="gh">联机大厅</div>
+        <div class="row"><label>启用联机</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="lobby.enabled"><span></span></label></div></div>
+        <div class="row"><label>最大房间数</label><div class="ctl"><input type="number" min="1" max="200" data-p="lobby.maxRooms"></div></div>
+        <div class="row"><label>每房人数</label><div class="ctl"><input type="number" min="2" max="16" data-p="lobby.maxPlayers"></div></div>
+        <div class="row"><label>房间号位数</label><div class="ctl"><input type="number" min="3" max="8" data-p="lobby.roomIdLength"><div class="hint">默认 3 位纯数字，改动后新建房间生效</div></div></div>
+        <div class="row"><label>允许观战</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="lobby.allowObserver"><span></span></label></div></div>
+        <div class="row"><label>大厅提示</label><div class="ctl"><input type="text" data-p="lobby.motd" placeholder="显示在联机大厅"></div></div>
+      </div>
+
+      <div class="group">
+        <div class="gh">在线房间（超管）</div>
+        <div style="padding:10px 14px">
+          <div id="roomList" style="font-size:12.5px;color:var(--muted)">加载中…</div>
+          <div class="hint" style="margin-top:8px">每 5 秒自动刷新；踢人立即生效</div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="gh">游戏</div>
+        <div class="row"><label>单机全权限</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="game.unlockAll"><span></span></label><div class="hint">单机模式解锁全部内容，不受运营限制</div></div></div>
+        <div class="row"><label>全模式开放</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="game.allowAllModes"><span></span></label></div></div>
+      </div>
+
+      <div class="group">
+        <div class="gh">外观与功能</div>
+        <div class="row"><label>主题色</label><div class="ctl"><input type="text" data-p="branding.primaryColor" placeholder="#c9a45c，留空用默认"></div></div>
+        <div class="row"><label>页脚署名</label><div class="ctl"><input type="text" data-p="branding.footer"></div></div>
+        <div class="row"><label>允许游客</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="feature.allowGuest"><span></span></label></div></div>
+        <div class="row"><label>显示版本</label><div class="ctl"><label class="switch"><input type="checkbox" data-p="feature.showVersion"><span></span></label></div></div>
+      </div>
+
+      <div class="bar">
+        <button class="btn" id="reloadBtn">重新载入</button>
+        <button class="btn primary" id="saveBtn">保存全部参数</button>
+      </div>
+    </section>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  var KEY = "noname_ops_token";
+  var $ = function(s){ return document.querySelector(s); };
+  // ---- 超管：在线房间 + 踢人 ----
+  function escHtml(v){return String(v).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function authHeaders(){
+    var t=token();
+    return t?{"Authorization":"Bearer "+t}:{};
+  }
+  async function loadRooms(){
+    var box=document.getElementById("roomList");
+    if(!box) return;
+    if(!token()){ box.innerHTML='<span>请先登录管理员</span>'; return; }
+    try{
+      var r=await fetch("/api/admin/rooms",{cache:"no-store",headers:authHeaders()}).then(function(x){return x.json();});
+      if(!r.ok){ box.innerHTML='<span style="color:#d06b5a">'+escHtml(r.error||"读取失败")+'</span>'; return; }
+      var rooms=r.data||[];
+      if(!rooms.length){box.innerHTML='<span>暂无房间</span>';return;}
+      var h="";
+      for(var i=0;i<rooms.length;i++){
+        var x=rooms[i];
+        h+='<div style="border:1px solid rgba(200,160,100,.22);border-radius:8px;padding:8px 10px;margin-bottom:8px">';
+        h+='<div><b style="color:var(--accent2)">'+escHtml(x.rid)+'</b> · '+x.clients+'/'+x.max+' 人 · '+(x.hostReady?'<span style="color:#7fbf7f">已就绪</span>':'<span style="color:#c9a45c">等待</span>')+' · <span style="color:var(--muted)">空闲 '+x.hostIdle+'s</span> <a href="#" data-rid="'+escHtml(x.rid)+'" class="closeLink" style="color:#d06b5a;text-decoration:none;float:right">关闭房间</a></div>';
+        var ps=x.players||[];
+        if(ps.length){
+          h+='<div style="margin-top:6px">';
+          for(var j=0;j<ps.length;j++){
+            h+='<span style="display:inline-block;margin:2px 8px 2px 0">'+escHtml(ps[j].nickname)+'（'+escHtml(ps[j].id)+'） <a href="#" data-rid="'+escHtml(x.rid)+'" data-pid="'+escHtml(ps[j].id)+'" class="kickLink" style="color:#d06b5a;text-decoration:none">踢出</a></span>';
+          }
+          h+='</div>';
+        }
+        h+='</div>';
+      }
+      box.innerHTML=h;
+      var links=box.querySelectorAll(".kickLink");
+      for(var k=0;k<links.length;k++){
+        links[k].onclick=async function(e){
+          e.preventDefault();
+          var rid=this.getAttribute("data-rid"), pid=this.getAttribute("data-pid");
+          if(!confirm("把 "+pid+" 移出房间 "+rid+"？")) return;
+          try{
+            var res=await fetch("/api/admin/rooms/kick",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({roomId:rid,id:pid})}).then(function(x){return x.json();});
+            alert(res && res.ok ? "已移出" : ("失败："+(res&&res.error||"unknown")));
+          }catch(err){alert("请求失败");}
+          loadRooms();
+        };
+      }
+      var closes=box.querySelectorAll(".closeLink");
+      for(var m=0;m<closes.length;m++){
+        closes[m].onclick=async function(e){
+          e.preventDefault();
+          var rid=this.getAttribute("data-rid");
+          if(!confirm("关闭房间 "+rid+"？房内玩家会被断开。")) return;
+          try{
+            var res=await fetch("/api/admin/rooms/close",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},authHeaders()),body:JSON.stringify({roomId:rid})}).then(function(x){return x.json();});
+            alert(res && res.ok ? "已关闭" : ("失败："+(res&&res.error||"unknown")));
+          }catch(err){alert("请求失败");}
+          loadRooms();
+        };
+      }
+    }catch(e){box.innerHTML='<span style="color:#d06b5a">读取失败</span>';}
+  }
+  loadRooms();
+  setInterval(loadRooms, 5000);
+
+  var loginView = $("#loginView"), adminView = $("#adminView");
+  var toastEl = $("#toast"), toastTimer = null;
+  var isEmbed = /[?&]embed=1/.test(location.search);
+  if (isEmbed) document.body.classList.add("embed");
+
+  function toast(msg, ok){
+    toastEl.textContent = msg;
+    toastEl.className = "toast show " + (ok ? "ok" : "bad");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.className = "toast"; }, 2600);
+  }
+  function token(){ try { return sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || ""; } catch(e){ return ""; } }
+  function setToken(t){
+    try {
+      if (t) { sessionStorage.setItem(KEY, t); localStorage.setItem(KEY, t); }
+      else { sessionStorage.removeItem(KEY); localStorage.removeItem(KEY); }
+    } catch(e){}
+  }
+
+  function api(path, opt){
+    opt = opt || {};
+    var headers = Object.assign({ "content-type": "application/json" }, opt.headers || {});
+    var t = token();
+    if (t) headers["authorization"] = "Bearer " + t;
+    return fetch(path, { method: opt.method || "GET", headers: headers, body: opt.body, cache: "no-store" })
+      .then(function(r){
+        return r.json().catch(function(){ return { ok:false, error:"响应格式错误" }; }).then(function(j){
+          return { status: r.status, json: j };
+        });
+      });
+  }
+
+  function getPath(obj, p){
+    return p.split(".").reduce(function(o,k){ return (o && typeof o === "object") ? o[k] : undefined; }, obj);
+  }
+  function setPath(obj, p, v){
+    var keys = p.split("."), cur = obj;
+    for (var i = 0; i < keys.length - 1; i++){
+      if (!cur[keys[i]] || typeof cur[keys[i]] !== "object") cur[keys[i]] = {};
+      cur = cur[keys[i]];
+    }
+    cur[keys[keys.length-1]] = v;
+  }
+
+  function fill(cfg){
+    document.querySelectorAll("[data-p]").forEach(function(el){
+      var p = el.getAttribute("data-p");
+      var v = getPath(cfg, p);
+      if (el.type === "checkbox") el.checked = !!v;
+      else el.value = (v === undefined || v === null) ? "" : v;
+    });
+    $("#hdrSub").textContent = (cfg.siteName || "无名杀") + (cfg.subtitle ? " · " + cfg.subtitle : "");
+  }
+
+  function collect(){
+    var out = {};
+    document.querySelectorAll("[data-p]").forEach(function(el){
+      var p = el.getAttribute("data-p");
+      var v;
+      if (el.type === "checkbox") v = el.checked;
+      else if (el.type === "number") v = Number(el.value) || 0;
+      else v = el.value.trim();
+      setPath(out, p, v);
+    });
+    return out;
+  }
+
+  function showAdmin(){
+    loginView.classList.add("hidden");
+    adminView.classList.remove("hidden");
+    $("#hdrRight").innerHTML = '<button class="btn" style="padding:6px 12px;flex:none" id="logoutBtn">退出</button>';
+    $("#logoutBtn").onclick = function(){
+      api("/api/admin/logout", { method:"POST" }).finally(function(){
+        setToken(""); showLogin();
+        /* iframe 内退出：同步清掉父页面的管理员标记，避免游戏里还显示管理员入口 */
+        try {
+          if (isEmbed && parent && parent !== window) {
+            parent.__OPS_ADMIN = false;
+            parent.__OPS_ADMIN_TOKEN = "";
+            parent.document.documentElement.classList.remove("ops-admin");
+          }
+        } catch (e) {}
+      });
+    };
+    load();
+    loadRooms();
+  }
+  function showLogin(){
+    adminView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    $("#hdrRight").innerHTML = "";
+    $("#lgErr").textContent = "";
+  }
+
+  function load(){
+    api("/api/admin/config").then(function(r){
+      if (r.status === 401) { setToken(""); showLogin(); return; }
+      if (!r.json.ok) { toast(r.json.error || "读取失败", false); return; }
+      fill(r.json.data);
+    }).catch(function(){ toast("网络错误", false); });
+  }
+
+  $("#lgBtn").onclick = function(){
+    var u = $("#lgUser").value.trim();
+    var p = $("#lgPass").value;
+    if (!u || !p) { $("#lgErr").textContent = "请填写账号和密码"; return; }
+    $("#lgBtn").disabled = true;
+    api("/api/admin/login", { method:"POST", body: JSON.stringify({ username:u, password:p }) })
+      .then(function(r){
+        if (!r.json.ok) { $("#lgErr").textContent = r.json.error || "登录失败"; return; }
+        setToken(r.json.data.token);
+        $("#lgPass").value = "";
+        showAdmin();
+        /* [ops] iframe 内登录成功：直接给父页面打标记并关掉浮层，
+           不要 reload 游戏页（重载会把正在进行的对局打断/触发重连） */
+        try {
+          if (isEmbed && parent && parent !== window) {
+            parent.__OPS_ADMIN = true;
+            parent.__OPS_ADMIN_TOKEN = r.json.data.token;
+            parent.document.documentElement.classList.add("ops-admin");
+            var shell = parent.document.getElementById("__ops_admin_shell");
+            if (shell) shell.remove();
+          }
+        } catch (e) {}
+      })
+      .catch(function(){ $("#lgErr").textContent = "网络错误"; })
+      .finally(function(){ $("#lgBtn").disabled = false; });
+  };
+  $("#lgPass").addEventListener("keydown", function(e){ if (e.key === "Enter") $("#lgBtn").click(); });
+  $("#lgUser").addEventListener("keydown", function(e){ if (e.key === "Enter") $("#lgPass").focus(); });
+
+  $("#saveBtn").onclick = function(){
+    $("#saveBtn").disabled = true;
+    api("/api/admin/config", { method:"POST", body: JSON.stringify(collect()) })
+      .then(function(r){
+        if (r.status === 401) { setToken(""); showLogin(); toast("登录已过期", false); return; }
+        if (!r.json.ok) { toast(r.json.error || "保存失败", false); return; }
+        fill(r.json.data);
+        toast("已保存，客户端刷新后生效", true);
+      })
+      .catch(function(){ toast("网络错误", false); })
+      .finally(function(){ $("#saveBtn").disabled = false; });
+  };
+  $("#reloadBtn").onclick = load;
+
+  // 启动：有 token 就验一下
+  if (token()) {
+    api("/api/admin/session").then(function(r){
+      if (r.json && r.json.ok) showAdmin(); else { setToken(""); showLogin(); }
+    }).catch(function(){ showLogin(); });
+  } else {
+    showLogin();
+  }
+})();
+</script>
+</body>
+</html>

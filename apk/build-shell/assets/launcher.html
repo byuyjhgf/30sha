@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>无名杀 · 稳定壳 v8</title>
+<style>
+  :root{
+    --bg:#0b0d12; --line:rgba(255,255,255,.14); --txt:#eef2f7; --dim:#98a3b3;
+    --mint:#7ee0c3; --blue:#79b8ff;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(121,184,255,.18), transparent 60%),
+      radial-gradient(820px 520px at 92% 12%, rgba(126,224,195,.14), transparent 62%),
+      radial-gradient(700px 600px at 50% 115%, rgba(126,224,195,.08), transparent 60%),
+      var(--bg);
+    color:var(--txt);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Droid Sans Fallback","Noto Sans CJK SC",sans-serif;
+    overflow:hidden;
+  }
+  .wrap{
+    height:100%;display:flex;align-items:center;justify-content:center;
+    padding:24px 22px;
+    padding-top:max(24px,env(safe-area-inset-top));
+    padding-bottom:max(24px,env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  .grid{width:100%;max-width:520px;display:flex;flex-direction:column}
+  .mode{
+    position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;
+    width:100%;min-height:154px;padding:22px 20px 18px;
+    border:1px solid var(--line);border-radius:22px;
+    background:linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.035));
+    box-shadow:0 18px 52px rgba(0,0,0,.36),inset 0 1px 0 rgba(255,255,255,.16);
+    text-align:left;color:var(--txt);font-family:inherit;
+    transition:transform .12s ease;
+  }
+  .mode + .mode{margin-top:16px}
+  .mode:active{transform:scale(.985)}
+  .mode::after{
+    content:"";position:absolute;right:-20%;top:-60%;width:180px;height:180px;border-radius:50%;
+    background:radial-gradient(circle,rgba(126,224,195,.18),transparent 68%);pointer-events:none;
+  }
+  .mode.old::after{background:radial-gradient(circle,rgba(121,184,255,.20),transparent 68%)}
+  .mode .tag{font-size:10px;letter-spacing:.18em;color:var(--mint);font-weight:700}
+  .mode.old .tag{color:var(--blue)}
+  .mode .name{font-size:28px;font-weight:800;letter-spacing:.10em;margin-top:6px}
+  .mode .desc{font-size:12px;color:var(--dim);margin-top:4px}
+  .mode .go{font-size:12px;color:var(--dim);margin-top:18px}
+  .mode .go b{color:var(--txt);font-size:16px;margin-left:4px}
+  @media (max-width:360px){
+    .mode{min-height:128px;padding:16px}
+    .mode .name{font-size:23px}
+    .mode .go{margin-top:10px}
+  }
+  @media (max-height:560px){
+    .mode{min-height:118px;padding:14px 16px}
+    .mode .name{font-size:23px;margin-top:3px}
+    .mode .desc{font-size:11px}
+    .mode .go{margin-top:8px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="grid">
+    <button class="mode" type="button" onclick="openMode('new')">
+      <div>
+        <div class="tag">NEW · 新内核</div>
+        <div class="name">新版</div>
+        <div class="desc">新内核 · 单机与联机</div>
+      </div>
+      <div class="go">点击进入 <b>›</b></div>
+    </button>
+    <button class="mode old" type="button" onclick="openMode('old')">
+      <div>
+        <div class="tag">LEGACY · 旧机兼容</div>
+        <div class="name">旧版</div>
+        <div class="desc">旧设备兼容 · 单机与联机</div>
+      </div>
+      <div class="go">点击进入 <b>›</b></div>
+    </button>
+  </div>
+</div>
+
+<script>
+  function bridge(){
+    try { return window.Android || null; } catch(e){ return null; }
+  }
+  function openMode(m){
+    var b = bridge();
+    if (b && b.openMode) b.openMode(m);
+    else toast("请在 APK 内打开");
+  }
+  function toast(msg){
+    var el = document.createElement("div");
+    el.textContent = msg;
+    el.style.cssText = "position:fixed;left:50%;bottom:36px;transform:translateX(-50%);background:rgba(10,14,20,.92);color:#eef2f7;border:1px solid rgba(255,255,255,.16);padding:9px 14px;border-radius:12px;font-size:12px;z-index:50;max-width:80vw;text-align:center";
+    document.body.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 1900);
+  }
+  window.onNativeStatus = function(){};
+  window.onNativeUpdate = function(){};
+  window.onNativePlugins = function(){};
+</script>
+</body>
+</html>

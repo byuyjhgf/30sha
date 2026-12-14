@@ -16,7 +16,8 @@ import { game } from "../game/index.js";
 import { _status } from "../status/index.js";
 import { initializeSandboxRealms } from "../util/sandbox/initRealms.js";
 import { security } from "../util/sandbox/security.js";
-const ONLINE_PACK_EXTENSIONS = ["圣神包", "极略三国", "火影忍者", "金庸群侠传", "玄武江湖", "血色衣冠", "呼风唤雨"];
+const ONLINE_PACK_EXTENSIONS = [];
+const REMOVED_LEGACY_EXTENSIONS = ["圣神包", "极略三国", "火影忍者", "金庸群侠传", "玄武江湖", "血色衣冠", "呼风唤雨"];
 const ONLINE_EXTENSION_CHILD_CARDS = ["hyrz_equip", "diy_card_jy", "XW_card", "XS_card"];
 const ONLINE_EXTENSION_CHILD_PACKS = [
   "huoyingrenzhe",
@@ -735,7 +736,14 @@ async function getExtensionList() {
     }
     localStorage.setItem(lib.configprefix + "disable_extension", String(true));
   };
-  const extensions = get$1("extensions").filter((ext) => onlinePackEntry || !ONLINE_PACK_EXTENSIONS.includes(ext));
+  /* [ops] 6070 全原版不加载任何扩展：清除历史补丁写入的扩展名，避免 /extension/<name>/extension.js 404。 */
+  let savedExtensions = get$1("extensions");
+  if (!Array.isArray(savedExtensions)) savedExtensions = [];
+  const cleanedExtensions = savedExtensions.filter((ext) => !REMOVED_LEGACY_EXTENSIONS.includes(ext));
+  if (cleanedExtensions.length !== savedExtensions.length) {
+    try { await game.promises.saveConfig("extensions", cleanedExtensions); } catch (e0) {}
+  }
+  const extensions = cleanedExtensions.filter((ext) => onlinePackEntry || !ONLINE_PACK_EXTENSIONS.includes(ext));
   const toLoad = [];
   toLoad.addArray(get$1("plays").filter((i) => get$1("all").plays.includes(i)));
   toLoad.addArray(extensions);
@@ -765,24 +773,7 @@ async function getExtensionList() {
     }
     await game.promises.saveConfig("extensions", extensions);
   }
-  if (onlinePackEntry) {
-    let changed = false;
-    for (const ext of ONLINE_PACK_EXTENSIONS) {
-      if (!extensions.includes(ext)) {
-        extensions.push(ext);
-        changed = true;
-      }
-      if (!toLoad.includes(ext)) {
-        toLoad.push(ext);
-      }
-      await game.promises.saveConfig(`extension_${ext}_enable`, true);
-      await game.promises.saveConfig(`extension_${ext}_characters_enable`, true);
-      await game.promises.saveConfig(`extension_${ext}_cards_enable`, true);
-    }
-    if (changed) {
-      await game.promises.saveConfig("extensions", extensions);
-    }
-  }
+  /* [ops] 6070 全原版没有扩展包，不再强制加载隐藏扩展。 */
   return toLoad;
 }
 function initSheet() {
@@ -923,6 +914,12 @@ async function loadConfig() {
     game.writeFile = function(data, path, name, callback) { callback && callback(); };
   }
   var _a, _b, _c, _d, _e, _f, _g;
+  if (/nonameapk/i.test(navigator.userAgent || "")) {
+    if (typeof game.getFileList !== "function") game.getFileList = function(dir, callback) { callback && callback([], []); };
+    if (typeof game.ensureDirectory !== "function") game.ensureDirectory = function(list, callback) { callback && callback(); };
+    if (typeof game.createDir !== "function") game.createDir = function(directory, success) { success && success(); };
+    if (typeof game.removeDir !== "function") game.removeDir = function(directory, success) { success && success(); };
+  }
   lib.config = await lib.init.promises.json(lib.assetURL + "game/config.json");
   lib.configOL = {};
   if (!window.indexedDB) {

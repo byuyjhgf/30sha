@@ -25,6 +25,9 @@ files = []
 seen = set()
 
 def add(target, url, h, size):
+    # AAPT 不打包隐藏目录；APK 内置使用 _pnpm，清单 target 必须同步映射，
+    # 否则更新会下到 .pnpm，而运行时只读 _pnpm。
+    target = target.replace("/node_modules/.pnpm/", "/node_modules/_pnpm/")
     if target in seen:
         return
     seen.add(target)
@@ -97,7 +100,7 @@ if os.path.isdir(plugin_dir):
         if os.path.isfile(p):
             plugins.append({"name": name, "url": "/apk-plugin-" + quote(name), "sha256": sha(p), "size": os.path.getsize(p)})
 
-out = {"version": time.strftime("%Y%m%d%H%M%S"), "generated": int(time.time() * 1000),
+out = {"format": os.environ.get("NONAME_MANIFEST_FORMAT", "plain-v1"), "version": time.strftime("%Y%m%d%H%M%S"), "generated": int(time.time() * 1000),
        "files": files, "deleted": deleted, "plugins": plugins}
 raw = json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 os.makedirs(os.path.join(ROOT, "apk"), exist_ok=True)

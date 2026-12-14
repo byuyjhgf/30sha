@@ -1,0 +1,8 @@
+java/com/noname/sgs/ApkProvider.java
+java/com/noname/sgs/MainActivity.java
+java/com/noname/sgs/ResourcePackManager.java
+java/com/noname/sgs/UpdateManager.java
+java/com/noname/sgs/plugin/IPlugin.java
+java/com/noname/sgs/plugin/PluginContext.java
+java/com/noname/sgs/plugin/PluginManager.java
+build-shell/gen/com/noname/sgs/R.java

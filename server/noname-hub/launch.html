@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d0b09">
+<meta http-equiv="cache-control" content="no-store, no-cache, must-revalidate">
+<meta http-equiv="expires" content="0">
+<title>无名杀 · 启动器</title>
+<style>
+  :root{--gold:#c9a45c;--gold2:#f0d9a8;--paper:#e8dcc4;--muted:#9e8b70}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;overflow:hidden}
+  body{
+    background:#0d0b09;color:var(--paper);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    display:flex;align-items:center;justify-content:center;
+    padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));
+  }
+  #bg{position:fixed;inset:-8%;z-index:0;background-size:cover;background-position:center;
+    filter:blur(28px) brightness(.28) saturate(.8);transform:scale(1.08)}
+  #mask{position:fixed;inset:0;z-index:1;background:
+    radial-gradient(120% 90% at 50% 0%,rgba(18,14,10,.06),rgba(10,8,6,.94) 72%),
+    linear-gradient(180deg,rgba(10,8,6,.5),rgba(10,8,6,.94))}
+  .stage{position:relative;z-index:2;width:100%;max-width:470px;display:flex;flex-direction:column;gap:11px;max-height:100%}
+  header{text-align:center;padding-top:2px;flex:0 0 auto}
+  h1{margin:0;font-size:28px;letter-spacing:.26em;font-weight:600;
+    background:linear-gradient(180deg,#f7e8c6,#c9a45c 62%,#967334);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    text-shadow:0 2px 18px rgba(201,164,92,.16)}
+  header p{margin:4px 0 0;font-size:11px;letter-spacing:.34em;color:#8d7c62}
+  .announce{position:relative;flex:0 0 auto;display:flex;align-items:flex-start;gap:9px;
+    min-height:44px;max-height:76px;overflow:auto;padding:9px 12px;border-radius:12px;
+    border:1px solid rgba(201,164,92,.28);background:rgba(14,11,8,.58);
+    box-shadow:inset 0 0 0 1px rgba(255,235,200,.035);backdrop-filter:blur(5px)}
+  .announce-tag{flex:0 0 auto;color:#d6b979;font-size:10.5px;letter-spacing:.16em;
+    padding:1px 5px;border:1px solid rgba(201,164,92,.36);border-radius:4px;line-height:1.5}
+  #announceText{color:#aa987e;font-size:12px;line-height:1.55;letter-spacing:.03em;white-space:pre-wrap;overflow-wrap:anywhere}
+  .cards{display:flex;flex-direction:column;gap:12px;min-height:0;flex:1 1 auto}
+  .card{position:relative;display:block;flex:1 1 0;min-height:136px;border-radius:17px;overflow:hidden;
+    text-decoration:none;border:1px solid rgba(201,164,92,.3);
+    box-shadow:0 12px 36px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,235,200,.05);
+    transition:transform .16s ease,border-color .16s;isolation:isolate}
+  .card:active{transform:scale(.986)}
+  .card .img{position:absolute;inset:0;background-size:cover;background-position:center 20%;filter:saturate(.95) contrast(1.02);transition:transform .6s}
+  .card:hover .img{transform:scale(1.04)}
+  .card .shade{position:absolute;inset:0;background:
+    linear-gradient(90deg,rgba(10,8,6,.9),rgba(10,8,6,.44) 48%,rgba(10,8,6,.1)),
+    linear-gradient(180deg,rgba(10,8,6,.08),rgba(10,8,6,.62))}
+  .card .txt{position:absolute;left:19px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:5px}
+  .card .txt b{font-size:28px;letter-spacing:.2em;font-weight:600;color:#f6ead0;text-shadow:0 2px 14px rgba(0,0,0,.8)}
+  .card .txt small{font-size:12px;letter-spacing:.08em;color:#bda783}
+  .settings{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+    z-index:20;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(201,164,92,.3);background:rgba(12,10,8,.58);color:#c9a45c;
+    box-shadow:0 6px 18px rgba(0,0,0,.38);backdrop-filter:blur(6px);cursor:pointer;opacity:.82}
+  .settings:hover,.settings:active{opacity:1;border-color:rgba(201,164,92,.62);background:rgba(24,19,14,.8)}
+  .settings svg{width:17px;height:17px;display:block}
+  [hidden]{display:none!important}
+  .modal{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+    padding:18px;background:rgba(4,3,2,.72);backdrop-filter:blur(8px)}
+  .modal.open{display:flex}
+  .panel{width:min(92vw,380px);max-height:88vh;overflow:auto;padding:19px 18px 16px;
+    border-radius:18px;border:1px solid rgba(201,164,92,.38);
+    background:linear-gradient(160deg,rgba(28,22,16,.98),rgba(12,10,8,.99));
+    box-shadow:0 24px 70px rgba(0,0,0,.72),inset 0 0 0 1px rgba(255,235,200,.04)}
+  .panel h2{margin:0 0 2px;font-size:17px;letter-spacing:.08em;color:#f0d9a8;font-weight:600}
+  .panel .hint{margin:0 0 14px;color:#887761;font-size:11px;line-height:1.6}
+  .field{display:flex;flex-direction:column;gap:5px;margin:0 0 11px}
+  .field label{font-size:11px;color:#a18c6e;letter-spacing:.06em}
+  .field input,.field textarea{width:100%;border:1px solid rgba(201,164,92,.26);border-radius:9px;
+    background:rgba(0,0,0,.32);color:#efe2cb;padding:9px 10px;font:14px/1.5 inherit;outline:none}
+  .field textarea{min-height:76px;resize:vertical}
+  .field input:focus,.field textarea:focus{border-color:rgba(201,164,92,.7);box-shadow:0 0 0 2px rgba(201,164,92,.1)}
+  .msg{min-height:18px;margin:2px 0 8px;font-size:11px;color:#c98d7b;line-height:1.5}
+  .btn{width:100%;border:1px solid rgba(201,164,92,.5);border-radius:9px;padding:10px 12px;
+    background:linear-gradient(180deg,#d7b878,#ad8545);color:#20170d;font:600 14px/1.2 inherit;
+    letter-spacing:.08em;cursor:pointer}
+  .btn.ghost{background:transparent;color:#c9a45c;border-color:rgba(201,164,92,.3);font-weight:400;margin-top:8px}
+  .btn:active{transform:translateY(1px)}
+  .panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .close{border:0;background:transparent;color:#8d7c62;font-size:22px;line-height:1;padding:0 2px;cursor:pointer}
+  .panel-foot{margin-top:10px;color:#6f6251;font-size:10px;text-align:center;letter-spacing:.03em}
+  .playerbar{display:flex;justify-content:flex-end;flex:0 0 auto;margin-top:-3px}
+  .player-btn{display:flex;align-items:center;gap:7px;max-width:100%;border:1px solid rgba(201,164,92,.26);
+    border-radius:999px;padding:6px 11px;background:rgba(12,10,8,.5);color:#d9c7a5;font:11px/1.2 inherit;
+    letter-spacing:.04em;cursor:pointer;backdrop-filter:blur(5px)}
+  .player-btn:hover,.player-btn:active{border-color:rgba(201,164,92,.62);background:rgba(24,19,14,.78)}
+  .player-btn .dot{width:5px;height:5px;border-radius:50%;background:#7c6a50;flex:0 0 auto}
+  .player-btn.logged .dot{background:#8ec08a;box-shadow:0 0 7px rgba(142,192,138,.55)}
+  .player-btn .nick{max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tabs{display:flex;gap:8px;margin:0 0 13px}
+  .tab{flex:1;border:1px solid rgba(201,164,92,.22);border-radius:8px;padding:7px 8px;background:transparent;
+    color:#9e8b70;font:12px/1.2 inherit;cursor:pointer}
+  .tab.active{color:#f0d9a8;border-color:rgba(201,164,92,.55);background:rgba(201,164,92,.1)}
+  .account-who{color:#e7d5b4;font-size:14px;margin:6px 0 2px;word-break:break-all}
+  .account-sub{color:#8d7c62;font-size:11px;margin:0 0 14px;word-break:break-all}
+  .account-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
+  .account-head .account-who{margin:0 0 2px}
+  .account-head .account-sub{margin:0}
+  .account-head .btn{width:auto;flex:0 0 auto;margin:0;padding:7px 10px;font-size:11px;letter-spacing:.02em}
+  .account-tabs{display:flex;gap:7px;margin:2px 0 10px}
+  .account-tab{flex:1;border:1px solid rgba(201,164,92,.22);border-radius:8px;padding:7px 8px;background:transparent;color:#9e8b70;font:12px/1.2 inherit;cursor:pointer}
+  .account-tab.active{color:#f0d9a8;border-color:rgba(201,164,92,.55);background:rgba(201,164,92,.1)}
+  .account-data{max-height:43vh;overflow:auto;padding-right:2px}
+  .account-empty{color:#81725e;font-size:12px;line-height:1.8;padding:10px 2px}
+  .account-record{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:9px 10px;margin:0 0 7px;border:1px solid rgba(201,164,92,.18);border-radius:9px;background:rgba(0,0,0,.16)}
+  .account-record b{display:block;color:#e7d5b4;font-size:12px;margin-bottom:3px}
+  .account-record span{color:#a99a82;font-size:11px;line-height:1.55;white-space:pre-wrap}
+  .account-record em{flex:0 0 auto;color:#d5b474;font-size:11px;font-style:normal;padding:2px 6px;border-radius:5px;background:rgba(201,164,92,.1)}
+  .account-replay{padding:9px 10px;margin:0 0 7px;border:1px solid rgba(201,164,92,.18);border-radius:9px;background:rgba(0,0,0,.16)}
+  .account-replay .top{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .account-replay b{color:#e7d5b4;font-size:12px;font-weight:600}
+  .account-replay small{color:#877762;font-size:10px;white-space:nowrap}
+  .account-replay .meta{color:#9c8d77;font-size:10px;line-height:1.6;margin-top:3px}
+  .account-replay .actions{display:flex;gap:6px;margin-top:7px}
+  .mini-btn{border:1px solid rgba(201,164,92,.3);border-radius:6px;padding:4px 8px;background:transparent;color:#c9a45c;font:11px/1.2 inherit;cursor:pointer}
+  .mini-btn:hover{background:rgba(201,164,92,.12)}
+  .mini-btn.danger{color:#c98d7b;border-color:rgba(201,141,123,.3)}
+  .admin-section{margin-top:14px;padding-top:12px;border-top:1px solid rgba(201,164,92,.18)}
+  .admin-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+  .admin-section-head b{display:block;color:#e7d5b4;font-size:12px;font-weight:600}
+  .admin-section-head small{display:block;color:#877762;font-size:10px;margin-top:2px}
+  .admin-accounts{max-height:34vh;overflow:auto;border:1px solid rgba(201,164,92,.12);border-radius:8px}
+  .admin-account{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 9px;border-bottom:1px solid rgba(201,164,92,.1)}
+  .admin-account:last-child{border-bottom:0}
+  .admin-account .who{min-width:0}
+  .admin-account .who b{display:block;color:#e7d5b4;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .admin-account .who small{display:block;color:#8d7d66;font-size:10px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .admin-account .acts{display:flex;gap:5px;flex:0 0 auto}
+  .admin-account-detail{border:1px solid rgba(201,164,92,.16);border-radius:8px;padding:9px}
+  .admin-detail-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;color:#e7d5b4;font-size:12px}
+  .admin-detail-list{max-height:26vh;overflow:auto}
+  .announce-full{position:fixed;inset:0;z-index:80;display:flex;align-items:stretch;justify-content:center;padding:3vh 3vw;background:rgba(4,3,2,.9);backdrop-filter:blur(12px)}
+  .announce-full .sheet{width:min(96vw,1180px);height:94vh;max-height:94vh;overflow:auto;display:flex;flex-direction:column;padding:5vh 5vw 4vh;border-radius:22px;border:1px solid rgba(201,164,92,.45);background:linear-gradient(160deg,rgba(31,24,17,.99),rgba(13,10,8,.99));box-shadow:0 30px 90px rgba(0,0,0,.8)}
+  .announce-full .eyebrow{color:#9e8b6e;font-size:clamp(12px,1.1vw,16px);letter-spacing:.28em;margin:0 0 1.6vh}
+  .announce-full h2{margin:0 0 3vh;color:#f0d9a8;font-size:clamp(28px,3.6vw,54px);line-height:1.15;letter-spacing:.08em}
+  .announce-full .body{flex:1;display:flex;align-items:center;color:#e2d3ba;font-size:clamp(20px,2.2vw,38px);line-height:1.75;white-space:pre-wrap;word-break:break-word}
+  .announce-full .sheet .btn{margin:3vh auto 0;width:min(460px,82%);flex:0 0 auto;font-size:clamp(16px,1.4vw,22px);padding:14px 22px}
+  @media(max-width:620px){.announce-full{padding:0}.announce-full .sheet{width:100vw;height:100vh;max-height:100vh;border-radius:0;border:0;padding:7vh 7vw 5vh}.announce-full .body{align-items:flex-start}.announce-full .sheet .btn{width:100%}}
+  .announce{cursor:pointer}
+  @media(min-height:720px){.card{min-height:175px}.stage{max-width:510px}h1{font-size:32px}}
+  @media(min-width:760px) and (orientation:landscape){
+    .stage{max-width:900px}.cards{flex-direction:row;gap:16px;height:min(48vh,360px)}.card{min-height:0}
+  }
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="mask"></div>
+<div class="stage">
+  <header><h1 id="siteTitle">无名杀</h1><p id="siteSubtitle">原 版 · 双 内 核</p></header>
+  <section class="announce" aria-label="公告">
+    <span class="announce-tag">公告</span>
+    <span id="announceText">欢迎来到无名杀，选择单机或联机开始。</span>
+  </section>
+  <div class="playerbar">
+    <button class="player-btn" id="playerBtn" type="button" title="玩家账号">
+      <span class="dot"></span><span class="nick" id="playerLabel">玩家账号 · 未登录</span>
+    </button>
+  </div>
+  <div class="cards">
+    <a class="card" href="/single2/?v=20261205e">
+      <div class="img" id="imgSingle"></div><div class="shade"></div>
+      <div class="txt"><b>单 机</b><small>身份 · 国战 · 对决 · 斗地主 · 战棋…</small></div>
+    </a>
+    <a class="card" id="onlineCard" href="/online2/?v=20261205e">
+      <div class="img" id="imgOnline"></div><div class="shade"></div>
+      <div class="txt"><b>联 机</b><small>创建房间 · 房间号 / 大厅加入</small></div>
+    </a>
+  </div>
+</div>
+
+<button class="settings" id="settingsBtn" type="button" title="管理员设置" aria-label="管理员设置">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="3.1"></circle>
+    <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 1.7-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V20h-2.4v-.1a1.7 1.7 0 0 0-1.03-1.56 1.7 1.7 0 0 0-1.88.34l-.06.06-1.7-1.7.06-.06A1.7 1.7 0 0 0 8.6 15a1.7 1.7 0 0 0-1.56-1.03H7v-2.4h.04A1.7 1.7 0 0 0 8.6 10.5a1.7 1.7 0 0 0-.34-1.88L8.2 8.56l1.7-1.7.06.06a1.7 1.7 0 0 0 1.88.34A1.7 1.7 0 0 0 12.87 5.7V5.6h2.4v.1a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 1.7 1.7-.06.06a1.7 1.7 0 0 0-.34 1.88 1.7 1.7 0 0 0 1.56 1.03H21v2.4h-.1A1.7 1.7 0 0 0 19.4 15Z"></path>
+  </svg>
+</button>
+
+<div class="modal" id="adminModal" aria-hidden="true">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+    <div class="panel-head">
+      <div>
+        <h2 id="adminTitle">管理员设置</h2>
+        <p class="hint" id="adminHint">登录后本设备 30 分钟内有效；密码只在浏览器内加密，由服务端验证。</p>
+      </div>
+      <button class="close" id="modalClose" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <form id="loginForm" autocomplete="off">
+      <div class="field">
+        <label for="adminUser">管理员账号</label>
+        <input id="adminUser" name="admin_user" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="adminPass">密码</label>
+        <input id="adminPass" name="admin_pass" type="password" autocomplete="new-password" required>
+      </div>
+      <div class="msg" id="loginMsg"></div>
+      <button class="btn" type="submit">进入设置</button>
+    </form>
+
+    <form id="settingsForm" autocomplete="off" hidden>
+      <div class="field">
+        <label for="cfgTitle">主标题</label>
+        <input id="cfgTitle" maxlength="40">
+      </div>
+      <div class="field">
+        <label for="cfgSubtitle">副标题</label>
+        <input id="cfgSubtitle" maxlength="60">
+      </div>
+      <div class="field">
+        <label for="cfgAnnouncement">公告</label>
+        <textarea id="cfgAnnouncement" maxlength="500" placeholder="留空显示“暂无公告”"></textarea>
+      </div>
+      <div class="msg" id="saveMsg"></div>
+      <button class="btn" type="submit">保存设置</button>
+      <button class="btn ghost" id="logoutBtn" type="button">退出登录</button>
+      <div class="admin-section">
+        <div class="admin-section-head">
+          <div><b>玩家账号管理</b><small id="adminAcctCount">正在读取…</small></div>
+          <button class="mini-btn" id="refreshAccounts" type="button">刷新</button>
+        </div>
+        <div class="admin-accounts" id="adminAccounts"></div>
+        <div class="admin-account-detail" id="adminAccountDetail" hidden></div>
+        <div class="msg" id="adminAcctMsg"></div>
+      </div>
+    </form>
+    <div class="panel-foot">6070 启动器 · 管理员登录 30 分钟设备会话</div>
+  </div>
+</div>
+
+<div class="modal" id="accountModal" aria-hidden="true">
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="accountTitle">
+    <div class="panel-head">
+      <div>
+        <h2 id="accountTitle">玩家账号</h2>
+        <p class="hint" id="accountHint">只用于联机昵称。注册填账号和名称即可，密码可留空。</p>
+      </div>
+      <button class="close" id="accountClose" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <div id="accountGuest">
+      <div class="tabs">
+        <button class="tab active" id="tabRegister" type="button">注册</button>
+        <button class="tab" id="tabLogin" type="button">登录</button>
+      </div>
+      <form id="registerForm" autocomplete="off">
+        <div class="field"><label for="regUser">账号</label><input id="regUser" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="regNick">名称（联机显示）</label><input id="regNick" maxlength="12" required></div>
+        <div class="field"><label for="regPass">密码（可选）</label><input id="regPass" type="password" maxlength="64" autocomplete="new-password" placeholder="留空则仅凭账号登录"></div>
+        <div class="msg" id="accountMsg"></div>
+        <button class="btn" type="submit">注册并登录</button>
+      </form>
+      <form id="accountLoginForm" autocomplete="off" hidden>
+        <div class="field"><label for="loginUser">账号</label><input id="loginUser" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+        <div class="field"><label for="loginPass">密码（没设密码就留空）</label><input id="loginPass" type="password" maxlength="64" autocomplete="current-password"></div>
+        <div class="msg" id="accountMsg2"></div>
+        <button class="btn" type="submit">登录</button>
+      </form>
+    </div>
+
+    <div id="accountCurrent" hidden>
+      <div class="account-head">
+        <div><p class="account-who" id="accountWho"></p><p class="account-sub" id="accountSub"></p></div>
+        <button class="btn ghost" id="accountLogout" type="button">退出 / 切换账号</button>
+      </div>
+      <div class="account-tabs" id="accountTabs">
+        <button class="account-tab active" id="accountTabStats" type="button" data-account-tab="stats">战绩</button>
+        <button class="account-tab" id="accountTabReplays" type="button" data-account-tab="replays">录像</button>
+      </div>
+      <div class="account-data" id="accountStats"></div>
+      <div class="account-data" id="accountReplays" hidden></div>
+      <div class="msg" id="accountDataMsg"></div>
+    </div>
+    <div class="panel-foot">普通账号按需求明文保存；战绩和录像由账号本人及管理员管理</div>
+  </div>
+</div>
+
+<div class="announce-full" id="announceFull" hidden aria-hidden="true">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="announceFullTitle">
+    <p class="eyebrow">公告</p>
+    <h2 id="announceFullTitle">公告</h2>
+    <div class="body" id="announceFullBody"></div>
+    <button class="btn" id="announceDismiss" type="button">知道了</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  var cfg = { title:"无名杀", subtitle:"原 版 · 双 内 核", announcement:"欢迎来到无名杀，选择单机或联机开始。" };
+  var $ = function(id){ return document.getElementById(id); };
+
+  function applyConfig(data){
+    cfg = {
+      title: (data && data.title) || "无名杀",
+      subtitle: (data && data.subtitle) || "原 版 · 双 内 核",
+      announcement: (data && data.announcement) || ""
+    };
+    $("siteTitle").textContent = cfg.title;
+    $("siteSubtitle").textContent = cfg.subtitle;
+    $("announceText").textContent = cfg.announcement || "暂无公告";
+    document.title = cfg.title + " · 启动器";
+    try {
+      if (cfg.announcement && sessionStorage.getItem("noname_announce_seen") !== cfg.announcement) {
+        setTimeout(showAnnouncement, 120);
+      }
+    } catch (e) {}
+  }
+  function showAnnouncement(){
+    if (!cfg.announcement) return;
+    $("announceFullTitle").textContent = cfg.title || "公告";
+    $("announceFullBody").textContent = cfg.announcement;
+    $("announceFull").hidden = false;
+    $("announceFull").setAttribute("aria-hidden","false");
+  }
+  function dismissAnnouncement(){
+    $("announceFull").hidden = true;
+    $("announceFull").setAttribute("aria-hidden","true");
+    try { sessionStorage.setItem("noname_announce_seen", cfg.announcement || ""); } catch (e) {}
+  }
+  function loadConfig(){
+    fetch("/__launcher/config", { cache:"no-store" })
+      .then(function(r){ return r.json(); })
+      .then(function(j){ if (j && j.ok && j.data) applyConfig(j.data); })
+      .catch(function(){});
+  }
+  $("announceFull").addEventListener("click", function(e){ if (e.target === this) dismissAnnouncement(); });
+  $("announceDismiss").addEventListener("click", dismissAnnouncement);
+  document.querySelector(".announce").addEventListener("click", showAnnouncement);
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && !$("announceFull").hidden) dismissAnnouncement(); });
+
+  var pool=["caocao","guanyu","lvbu","diaochan","zhaoyun","zhugeliang","simayi","sunquan","liubei","zhangfei","huatuo","xiaoqiao","zhouyu","machao","huangzhong","pangtong","weiyan"];
+  function pick(){ return pool[Math.floor(Math.random()*pool.length)]; }
+  function img(n){ return "/__launch-assets/image/character/" + n + ".jpg"; }
+  var a=pick(),b=pick(),guard=0; while(b===a && guard++<10) b=pick();
+  $("imgSingle").style.backgroundImage="url("+img(a)+")";
+  $("imgOnline").style.backgroundImage="url("+img(b)+")";
+  $("bg").style.backgroundImage="url("+img(a)+")";
+  loadConfig();
+
+  var modal=$("adminModal"), loginView=$("loginForm"), settingsView=$("settingsForm");
+  var loginMsg=$("loginMsg"), saveMsg=$("saveMsg"), adminUser=$("adminUser"), adminPass=$("adminPass");
+  var cfgTitle=$("cfgTitle"), cfgSubtitle=$("cfgSubtitle"), cfgAnnouncement=$("cfgAnnouncement");
+
+  function setLoginMsg(text){ loginMsg.textContent = text || ""; }
+  function setSaveMsg(text){ saveMsg.textContent = text || ""; }
+  function adminCryptoReady(){
+    return !!(window.crypto && window.crypto.subtle && window.isSecureContext !== false);
+  }
+  function utf8Bytes(text){
+    if (window.TextEncoder) return new TextEncoder().encode(text);
+    var encoded = unescape(encodeURIComponent(text));
+    var out = new Uint8Array(encoded.length);
+    for (var i = 0; i < encoded.length; i++) out[i] = encoded.charCodeAt(i);
+    return out;
+  }
+  function bytesToBase64(buffer){
+    var bytes = new Uint8Array(buffer);
+    var binary = "";
+    var chunk = 0x8000;
+    for (var i = 0; i < bytes.length; i += chunk) {
+      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+    }
+    return btoa(binary);
+  }
+  function encryptAdminPayload(payload, jwk){
+    var rsaKey;
+    return window.crypto.subtle.importKey(
+      "jwk", jwk, { name: "RSA-OAEP", hash: "SHA-256" }, false, ["encrypt"]
+    ).then(function(key){
+      rsaKey = key;
+      return window.crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt"]);
+    }).then(function(aesKey){
+      var iv = window.crypto.getRandomValues(new Uint8Array(12));
+      return window.crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: iv }, aesKey, utf8Bytes(JSON.stringify(payload))
+      ).then(function(cipher){
+        return window.crypto.subtle.exportKey("raw", aesKey).then(function(rawKey){
+          return window.crypto.subtle.encrypt({ name: "RSA-OAEP" }, rsaKey, rawKey).then(function(wrappedKey){
+            return {
+              iv: bytesToBase64(iv),
+              data: bytesToBase64(cipher),
+              key: bytesToBase64(wrappedKey)
+            };
+          });
+        });
+      });
+    });
+  }
+  function showLogin(){
+    loginView.hidden=false;
+    settingsView.hidden=true;
+    adminPass.value="";
+    setLoginMsg("");
+    setSaveMsg("");
+    setTimeout(function(){ try{ adminUser.focus(); }catch(e){} }, 30);
+  }
+  function showSettings(){
+    loginView.hidden=true;
+    settingsView.hidden=false;
+    adminUser.value="";
+    adminPass.value="";
+    setLoginMsg("");
+    setSaveMsg("");
+    cfgTitle.value=cfg.title;
+    cfgSubtitle.value=cfg.subtitle;
+    cfgAnnouncement.value=cfg.announcement;
+    $("adminAccountDetail").hidden=true;
+    loadAdminAccounts();
+    setTimeout(function(){ try{ cfgTitle.focus(); }catch(e){} }, 30);
+  }
+  function openModal(){
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden","false");
+    /* 先看服务端 30 分钟设备会话；有效则直接进设置，过期才显示登录。 */
+    showLogin();
+    setLoginMsg("正在检查登录状态…");
+    fetch("/__admin/session", { credentials:"same-origin", cache:"no-store" })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, body:j || {} }; }); })
+      .then(function(x){
+        if (x.ok && x.body && x.body.ok) showSettings();
+        else setLoginMsg("");
+      })
+      .catch(function(){ setLoginMsg(""); });
+  }
+  function closeModal(){
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden","true");
+    adminPass.value="";
+    setLoginMsg("");
+    setSaveMsg("");
+  }
+
+  $("settingsBtn").addEventListener("click", openModal);
+  $("modalClose").addEventListener("click", closeModal);
+  modal.addEventListener("click", function(e){ if (e.target === modal) closeModal(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && modal.classList.contains("open")) closeModal(); });
+
+  loginView.addEventListener("submit", function(e){
+    e.preventDefault();
+    var username=adminUser.value, password=adminPass.value;
+    if (!username || !password) { setLoginMsg("请输入账号和密码"); return; }
+    if (!adminCryptoReady()) {
+      setLoginMsg("管理员登录需要 HTTPS 安全连接和现代浏览器，请用 https:// 打开本页");
+      return;
+    }
+    setLoginMsg("正在建立安全通道…");
+    var challenge = null;
+    fetch("/__admin/login-challenge", {
+      credentials:"same-origin",
+      cache:"no-store",
+      headers:{"Accept":"application/json"}
+    }).then(function(r){ return r.json().then(function(j){ return { ok:r.ok, body:j || {} }; }); })
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok || !x.body.data) throw new Error((x.body && x.body.error) || "安全通道建立失败");
+        challenge = x.body.data;
+        if (!challenge.challengeId || !challenge.publicKey) throw new Error("安全通道数据不完整");
+        setLoginMsg("正在加密登录信息…");
+        return encryptAdminPayload({
+          u: username,
+          p: password,
+          cid: challenge.challengeId,
+          n: challenge.nonce,
+          t: Date.now()
+        }, challenge.publicKey);
+      })
+      .then(function(envelope){
+        setLoginMsg("正在验证…");
+        return fetch("/__admin/login", {
+          method:"POST",
+          credentials:"same-origin",
+          cache:"no-store",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({ challengeId: challenge.challengeId, envelope: envelope })
+        });
+      })
+      .then(function(r){ return r.json().then(function(j){ return { ok:r.ok, body:j || {} }; }); })
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "登录失败");
+        /* 登录响应不含任何令牌；会话和设备令牌只存在于 HttpOnly Cookie。 */
+        adminPass.value="";
+        syncOnlineAdminHash();
+        showSettings();
+      })
+      .catch(function(err){ setLoginMsg(err && err.message ? err.message : "登录失败"); adminPass.value=""; });
+  });
+
+  settingsView.addEventListener("submit", function(e){
+    e.preventDefault();
+    setSaveMsg("正在保存…");
+    fetch("/__admin/launcher", {
+      method:"POST",
+      credentials:"same-origin",
+      headers:adminAuthHeaders(true),
+      body:JSON.stringify({title:cfgTitle.value, subtitle:cfgSubtitle.value, announcement:cfgAnnouncement.value}),
+      cache:"no-store"
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); })
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "保存失败");
+        applyConfig(x.body.data);
+        setSaveMsg("已保存");
+      })
+      .catch(function(err){ setSaveMsg(err && err.message ? err.message : "保存失败"); });
+  });
+
+  /* ---------------- 管理员：玩家账号管理 ---------------- */
+  var adminAcctCount=$("adminAcctCount"), adminAccountsEl=$("adminAccounts"), adminDetail=$("adminAccountDetail"), adminAcctMsg=$("adminAcctMsg");
+  function esc(value){
+    return String(value == null ? "" : value).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function setAdminMsg(text){ if (adminAcctMsg) adminAcctMsg.textContent = text || ""; }
+  function adminAuthHeaders(body){
+    var headers = {};
+    if (body) headers["Content-Type"] = "application/json";
+    /* 管理员会话只走 HttpOnly Cookie，页面 JS 不再持有/发送任何管理员令牌。 */
+    return headers;
+  }
+  function adminJson(url, opts){
+    opts = opts || {};
+    return fetch(url, { method: opts.method || "GET", credentials:"same-origin", cache:"no-store",
+      headers: adminAuthHeaders(!!opts.body),
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok, body:j}; }); });
+  }
+  function recordRows(records){
+    var keys = records && typeof records === "object" ? Object.keys(records) : [];
+    if (!keys.length) return '<div class="account-empty">暂无战绩。</div>';
+    return keys.map(function(k){
+      var row = records[k] || {};
+      return '<div class="account-record"><div><b>' + esc(modeName(k)) + '</b><span>' + esc(row.str || "暂无统计") + '</span></div><em>' + esc(k) + '</em></div>';
+    }).join("");
+  }
+  function modeName(key){
+    var map = { identity:"身份局", versus:"1v1", doudizhu:"斗地主", guozhan:"国战", boss:"挑战", wars:"战棋", single:"单将", competitive:"竞技", stone:"石头剪刀布", chess:"战棋" };
+    return map[key] || key;
+  }
+  function copyText(value){
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(String(value || ""));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  function adminReplayShare(username, id){
+    setAdminMsg("正在创建分享链接…");
+    adminJson("/__admin/account/replay/share", {method:"POST", body:{username:username,id:id,shared:true}})
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "分享失败");
+        var data = x.body.data || {};
+        var url = location.origin + (data.shareUrl || ("/__share/replay/" + String(data.replay && data.replay.shareId || "")));
+        copyText(url);
+        openAdminDetail(username, "分享链接已复制：" + url);
+      })
+      .catch(function(err){ setAdminMsg(err && err.message ? err.message : "分享失败"); });
+  }
+  function adminReplayPlay(username, id){
+    var win = null;
+    try { win = window.open("about:blank", "_blank"); } catch (e) {}
+    setAdminMsg("正在准备播放…");
+    adminJson("/__admin/account/replay/share", {method:"POST", body:{username:username,id:id,shared:true}})
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "播放失败");
+        var data = x.body.data || {};
+        var token = data.replay && data.replay.shareId || "";
+        if (!token) throw new Error("分享令牌为空");
+        var url = location.origin + "/online2/?shareReplay=" + encodeURIComponent(token);
+        if (win && !win.closed) win.location.href = url;
+        else window.open(url, "_blank");
+        openAdminDetail(username, "已打开播放");
+      })
+      .catch(function(err){
+        try { if (win && !win.closed) win.close(); } catch (e) {}
+        setAdminMsg(err && err.message ? err.message : "播放失败");
+      });
+  }
+  function replayRows(replays, admin, username){
+    if (!replays || !replays.length) return '<div class="account-empty">暂无录像。</div>';
+    return replays.map(function(v){
+      var name = Array.isArray(v.name) ? (v.name[0] || "录像") : "录像";
+      var d = v.createdAt ? String(v.createdAt).replace("T"," ").slice(0,16) : "";
+      return '<div class="account-replay"><div class="top"><b>' + esc(name) + '</b><small>' + esc(d) + '</small></div>' +
+        '<div class="meta">' + esc(v.mode || "") + ' · ' + (v.win ? "胜" : "负") + (v.shared ? " · 已分享" : "") + '</div>' +
+        '<div class="actions">' +
+        (admin ? '<button class="mini-btn" type="button" data-admin-viewreplay="' + esc(v.id) + '" data-admin-user="' + esc(username) + '">播放</button>' +
+          '<button class="mini-btn" type="button" data-admin-sharereplay="' + esc(v.id) + '" data-admin-user="' + esc(username) + '">' + (v.shared && v.shareId ? "复制分享" : "分享") + '</button>' +
+          '<button class="mini-btn danger" type="button" data-admin-delreplay="' + esc(v.id) + '" data-admin-user="' + esc(username) + '">删除</button>' : '') +
+        '</div></div>';
+    }).join("");
+  }
+  function formatAccountBytes(n){
+    n = Number(n) || 0;
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(2).replace(/\.00$/, "") + " MB";
+    if (n >= 1024) return Math.round(n / 1024) + " KB";
+    return n + " B";
+  }
+  function loadAdminAccounts(){
+    if (!adminAccountsEl) return;
+    adminAcctCount.textContent = "正在读取…";
+    setAdminMsg("");
+    adminJson("/__admin/accounts").then(function(x){
+      if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "读取失败");
+      var data = x.body.data || {}, list = data.accounts || [];
+      adminAcctCount.textContent = (data.count || 0) + " 个账号 · 账号文件 " +
+        formatAccountBytes(data.usedBytes) + " / " + formatAccountBytes(data.limitBytes || 100 * 1024 * 1024);
+      if (!list.length) { adminAccountsEl.innerHTML = '<div class="account-empty">暂无账号。</div>'; return; }
+      adminAccountsEl.innerHTML = list.map(function(a){
+        var rec = a.records || {};
+        var modes = Object.keys(rec).length;
+        return '<div class="admin-account"><div class="who"><b>' + esc(a.nickname || a.username) + '</b><small>账号 ' + esc(a.username) + ' · 战绩 ' + modes + ' 项 · 录像 ' + (a.replayCount || 0) + ' 条</small></div>' +
+          '<div class="acts"><button class="mini-btn" type="button" data-admin-detail="' + esc(a.username) + '">详情</button>' +
+          '<button class="mini-btn danger" type="button" data-admin-delete="' + esc(a.username) + '">删除</button></div></div>';
+      }).join("");
+    }).catch(function(err){ adminAcctCount.textContent = "读取失败"; setAdminMsg(err && err.message ? err.message : "读取失败"); });
+  }
+  function openAdminDetail(username, doneMsg){
+    setAdminMsg("");
+    adminJson("/__admin/account/profile", {method:"POST", body:{username:username}}).then(function(x){
+      if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "读取失败");
+      var data = x.body.data || {}, user = data.user || {};
+      adminAccountsEl.hidden = true;
+      adminDetail.hidden = false;
+      adminDetail.innerHTML = '<div class="admin-detail-head"><b>' + esc(user.nickname || user.username) + ' · ' + esc(user.username) + '</b><button class="mini-btn" type="button" data-admin-back="1">返回</button></div>' +
+        '<div class="admin-detail-list"><div style="color:#9e8b6e;font-size:11px;margin:0 0 5px">战绩</div>' + recordRows(data.records) +
+        '<div style="color:#9e8b6e;font-size:11px;margin:9px 0 5px">录像</div>' + replayRows(data.replays, true, user.username) + '</div>' +
+        '<div class="actions" style="display:flex;gap:6px;margin-top:8px"><button class="mini-btn danger" type="button" data-admin-reset="' + esc(user.username) + '">清空战绩</button></div>';
+      if (doneMsg) setAdminMsg(doneMsg);
+    }).catch(function(err){ setAdminMsg(err && err.message ? err.message : "读取失败"); });
+  }
+  adminAccountsEl.addEventListener("click", function(e){
+    var detail = e.target.getAttribute("data-admin-detail");
+    var del = e.target.getAttribute("data-admin-delete");
+    if (detail) { openAdminDetail(detail); return; }
+    if (del) {
+      if (!confirm("确定删除账号 " + del + "？该账号的战绩和录像也会删除。")) return;
+      adminJson("/__admin/account/delete", {method:"POST", body:{username:del}}).then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "删除失败");
+        setAdminMsg("账号已删除");
+        loadAdminAccounts();
+      }).catch(function(err){ setAdminMsg(err && err.message ? err.message : "删除失败"); });
+    }
+  });
+  adminDetail.addEventListener("click", function(e){
+    if (e.target.getAttribute("data-admin-back")) {
+      adminDetail.hidden = true;
+      adminAccountsEl.hidden = false;
+      return;
+    }
+    var view = e.target.getAttribute("data-admin-viewreplay");
+    var share = e.target.getAttribute("data-admin-sharereplay");
+    var del = e.target.getAttribute("data-admin-delreplay");
+    var reset = e.target.getAttribute("data-admin-reset");
+    if (view) { adminReplayPlay(e.target.getAttribute("data-admin-user"), view); return; }
+    if (share) { adminReplayShare(e.target.getAttribute("data-admin-user"), share); return; }
+    if (del) {
+      var user = e.target.getAttribute("data-admin-user");
+      if (!confirm("确定删除这条录像？")) return;
+      adminJson("/__admin/account/replay/delete", {method:"POST", body:{username:user,id:del}}).then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "删除失败");
+        openAdminDetail(user);
+      }).catch(function(err){ setAdminMsg(err && err.message ? err.message : "删除失败"); });
+    }
+    if (reset) {
+      if (!confirm("确定清空该账号的全部战绩？录像不会删除。")) return;
+      adminJson("/__admin/account/records/reset", {method:"POST", body:{username:reset}}).then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "清空失败");
+        openAdminDetail(reset);
+      }).catch(function(err){ setAdminMsg(err && err.message ? err.message : "清空失败"); });
+    }
+  });
+  if ($("refreshAccounts")) $("refreshAccounts").addEventListener("click", function(){
+    adminDetail.hidden = true; adminAccountsEl.hidden = false; loadAdminAccounts();
+  });
+
+  $("logoutBtn").addEventListener("click", function(){
+    var headers = adminAuthHeaders(false);
+    fetch("/__admin/logout", {method:"POST", credentials:"same-origin", cache:"no-store", headers:headers}).then(function(){
+      syncOnlineAdminHash();
+      closeModal();
+    }, function(){
+      syncOnlineAdminHash();
+      closeModal();
+    });
+  });
+
+  /* ---------------- 玩家账号弹窗 ---------------- */
+  var accountModal=$("accountModal"), accountGuest=$("accountGuest"), accountCurrent=$("accountCurrent");
+  var accountMsg=$("accountMsg"), accountMsg2=$("accountMsg2");
+  var playerLabel=$("playerLabel"), playerBtn=$("playerBtn");
+  var registerForm=$("registerForm"), accountLoginForm=$("accountLoginForm");
+  var playerUser = null, accountProfile = null, accountTab = "stats";
+
+  function setAccountMsg(el, text) { if (el) el.textContent = text || ""; }
+  function setAccountDataMsg(text) { setAccountMsg($("accountDataMsg"), text); }
+  function renderAccountProfile(data){
+    accountProfile = data || { records:{}, replays:[] };
+    var records = accountProfile.records || {};
+    var modes = Object.keys(records);
+    $("accountStats").innerHTML = modes.length
+      ? '<div class="account-empty" style="padding:0 2px 7px">共 ' + modes.length + ' 个模式有战绩</div>' + recordRows(records)
+      : '<div class="account-empty">暂无战绩。打一局联机后会自动同步到账号。</div>';
+    var replays = accountProfile.replays || [];
+    $("accountReplays").innerHTML = replays.length
+      ? replays.map(function(v){
+          var name = Array.isArray(v.name) ? (v.name[0] || "录像") : "录像";
+          var d = v.createdAt ? String(v.createdAt).replace("T"," ").slice(0,16) : "";
+          return '<div class="account-replay"><div class="top"><b>' + esc(name) + '</b><small>' + esc(d) + '</small></div>' +
+            '<div class="meta">' + esc(v.mode || "") + ' · ' + (v.win ? "胜" : "负") + (v.shared ? " · 已分享" : "") + '</div>' +
+            '<div class="actions"><button class="mini-btn" type="button" data-replay-view="' + esc(v.id) + '">播放</button>' +
+            '<button class="mini-btn" type="button" data-replay-share="' + esc(v.id) + '">' + (v.shared ? "复制分享" : "分享") + '</button>' +
+            '<button class="mini-btn danger" type="button" data-replay-delete="' + esc(v.id) + '">删除</button></div></div>';
+        }).join("")
+      : '<div class="account-empty">暂无录像。保存过录像的对局会同步到这里。</div>';
+    setAccountTab(accountTab);
+  }
+  function setAccountTab(which){
+    accountTab = which === "replays" ? "replays" : "stats";
+    $("accountTabStats").classList.toggle("active", accountTab === "stats");
+    $("accountTabReplays").classList.toggle("active", accountTab === "replays");
+    $("accountStats").hidden = accountTab !== "stats";
+    $("accountReplays").hidden = accountTab !== "replays";
+  }
+  function loadAccountProfile(keepMsg){
+    if (!playerUser) return;
+    if (!keepMsg) setAccountDataMsg("正在读取…");
+    fetch("/__account/profile", { credentials:"same-origin", cache:"no-store" })
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); })
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "读取失败");
+        renderAccountProfile(x.body.data || {});
+        if (!keepMsg) setAccountDataMsg("");
+      })
+      .catch(function(err){ setAccountDataMsg(err && err.message ? err.message : "读取失败"); });
+  }
+  function viewReplay(id){
+    window.open("/online2/?cloudReplay=" + encodeURIComponent(id) + "&v=" + Date.now(), "_blank");
+  }
+  function shareReplay(id){
+    setAccountDataMsg("正在创建分享链接…");
+    accountPost("/__account/replays/" + encodeURIComponent(id) + "/share", {shared:true})
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "分享失败");
+        var url = location.origin + (x.body.data && x.body.data.shareUrl || "");
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url);
+        } catch (e) {}
+        setAccountDataMsg("分享链接已复制：" + url);
+        loadAccountProfile(true);
+      })
+      .catch(function(err){ setAccountDataMsg(err && err.message ? err.message : "分享失败"); });
+  }
+  function deleteReplay(id){
+    if (!confirm("确定删除这条录像？删除后无法恢复。")) return;
+    setAccountDataMsg("正在删除…");
+    fetch("/__account/replays/" + encodeURIComponent(id), {method:"DELETE", credentials:"same-origin", cache:"no-store"})
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); })
+      .then(function(x){
+        if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "删除失败");
+        setAccountDataMsg("已删除");
+        loadAccountProfile(true);
+      })
+      .catch(function(err){ setAccountDataMsg(err && err.message ? err.message : "删除失败"); });
+  }
+  function setPlayerLabel(user) {
+    playerUser = user || null;
+    var name = user && user.nickname ? String(user.nickname) : "";
+    playerLabel.textContent = name ? ("玩家：" + name) : "玩家账号 · 未登录";
+    playerBtn.classList.toggle("logged", !!name);
+    playerBtn.title = name ? ("当前玩家：" + name + (user.username ? "（" + user.username + "）" : "")) : "玩家账号";
+    $("accountWho").textContent = name ? ("昵称：" + name) : "";
+    $("accountSub").textContent = user && user.username ? ("账号：" + user.username) : "";
+    accountGuest.hidden = !!name;
+    accountCurrent.hidden = !name;
+  }
+  function setGuestTab(which) {
+    var reg = which !== "login";
+    $("tabRegister").classList.toggle("active", reg);
+    $("tabLogin").classList.toggle("active", !reg);
+    registerForm.hidden = !reg;
+    accountLoginForm.hidden = reg;
+    setAccountMsg(accountMsg, "");
+    setAccountMsg(accountMsg2, "");
+  }
+  function openAccount() {
+    try { adminModal.classList.remove("open"); adminModal.setAttribute("aria-hidden","true"); } catch (e) {}
+    accountModal.classList.add("open");
+    accountModal.setAttribute("aria-hidden","false");
+    setGuestTab("register");
+    fetch("/__account/me", { credentials:"same-origin", cache:"no-store" })
+      .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); })
+      .then(function(x){
+        if (x.ok && x.body && x.body.ok && x.body.data && x.body.data.user) {
+          setPlayerLabel(x.body.data.user);
+          loadAccountProfile();
+        } else { setPlayerLabel(null); setGuestTab("register"); }
+      })
+      .catch(function(){ setPlayerLabel(null); setGuestTab("register"); });
+  }
+  function closeAccount() {
+    accountModal.classList.remove("open");
+    accountModal.setAttribute("aria-hidden","true");
+    $("regPass").value = ""; $("loginPass").value = "";
+    try {
+      var u = new URL(location.href);
+      if (u.searchParams.get("account") === "1") {
+        u.searchParams.delete("account");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      }
+    } catch (e) {}
+  }
+  function syncOnlineAdminHash(){
+    try {
+      var card = document.getElementById("onlineCard");
+      if (!card) return;
+      card.href = "/online2/?v=20261205e";
+    } catch (e) {}
+  }
+  $("playerBtn").addEventListener("click", openAccount);
+  syncOnlineAdminHash();
+  $("onlineCard").addEventListener("click", function(e){
+    if (!playerUser) {
+      e.preventDefault();
+      openAccount();
+    }
+  });
+  $("accountClose").addEventListener("click", closeAccount);
+  accountModal.addEventListener("click", function(e){ if (e.target === accountModal) closeAccount(); });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape" && accountModal.classList.contains("open")) closeAccount(); });
+  $("tabRegister").addEventListener("click", function(){ setGuestTab("register"); });
+  $("tabLogin").addEventListener("click", function(){ setGuestTab("login"); });
+  $("accountTabStats").addEventListener("click", function(){ setAccountTab("stats"); });
+  $("accountTabReplays").addEventListener("click", function(){ setAccountTab("replays"); });
+  $("accountReplays").addEventListener("click", function(e){
+    var view = e.target.getAttribute("data-replay-view");
+    var share = e.target.getAttribute("data-replay-share");
+    var del = e.target.getAttribute("data-replay-delete");
+    if (view) viewReplay(view);
+    if (share) shareReplay(share);
+    if (del) deleteReplay(del);
+  });
+
+  function accountPost(url, data) {
+    return fetch(url, {
+      method:"POST", credentials:"same-origin", cache:"no-store",
+      headers:{"Content-Type":"application/json"}, body:JSON.stringify(data || {})
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); });
+  }
+  function afterAccount(x, msgEl) {
+    if (!x.ok || !x.body || !x.body.ok || !x.body.data || !x.body.data.user) {
+      throw new Error((x.body && x.body.error) || "操作失败");
+    }
+    var user = x.body.data.user;
+    setPlayerLabel(user);
+    setAccountTab("stats");
+    loadAccountProfile();
+    setAccountMsg(msgEl, "已登录");
+    try {
+      var next = new URLSearchParams(location.search).get("next") || "";
+      if (next.charAt(0) === "/" && next.charAt(1) !== "/" && next.charAt(1) !== "\\") {
+        location.replace(next);
+        return user;
+      }
+    } catch (e) {}
+    return user;
+  }
+  registerForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    setAccountMsg(accountMsg, "正在注册…");
+    accountPost("/__account/register", {
+      username: $("regUser").value,
+      nickname: $("regNick").value,
+      password: $("regPass").value
+    }).then(function(x){ afterAccount(x, accountMsg); setGuestTab("register"); setAccountMsg(accountMsg, "注册成功，已登录"); })
+      .catch(function(err){ setAccountMsg(accountMsg, err && err.message ? err.message : "注册失败"); });
+  });
+  accountLoginForm.addEventListener("submit", function(e){
+    e.preventDefault();
+    setAccountMsg(accountMsg2, "正在登录…");
+    accountPost("/__account/login", {
+      username: $("loginUser").value,
+      password: $("loginPass").value
+    }).then(function(x){ afterAccount(x, accountMsg2); setGuestTab("login"); setAccountMsg(accountMsg2, "登录成功"); })
+      .catch(function(err){ setAccountMsg(accountMsg2, err && err.message ? err.message : "登录失败"); });
+  });
+  $("accountLogout").addEventListener("click", function(){
+    accountPost("/__account/logout", {}).then(function(){
+      accountProfile = null;
+      setPlayerLabel(null);
+      $("accountStats").innerHTML = "";
+      $("accountReplays").innerHTML = "";
+      setAccountDataMsg("");
+      setGuestTab("register");
+      setAccountMsg(accountMsg, "已退出");
+    }).catch(function(){});
+  });
+  fetch("/__account/me", { credentials:"same-origin", cache:"no-store" })
+    .then(function(r){ return r.json().then(function(j){ return {ok:r.ok,body:j}; }); })
+    .then(function(x){ if (x.ok && x.body && x.body.ok && x.body.data && x.body.data.user) setPlayerLabel(x.body.data.user); })
+    .catch(function(){});
+  try { if (new URLSearchParams(location.search).get("account") === "1") setTimeout(openAccount, 40); } catch (e) {}
+})();
+</script>
+</body>
+</html>

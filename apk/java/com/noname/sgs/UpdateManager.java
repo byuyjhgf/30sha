@@ -28,6 +28,8 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.zip.GZIPInputStream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /**
  * 按 SHA-256 清单做增量云更新。
@@ -46,7 +48,7 @@ public class UpdateManager {
     private static final String KEY_LAST = "last_check";
     private static final String KEY_DELETED = "deleted_targets";
     private static final String KEY_SCHEMA = "code_schema";
-    private static final String CODE_SCHEMA = "adaptive-unified-1";
+    private static final String CODE_SCHEMA = "v21-30sha-web-20261214";
 
     private final Context ctx;
     private final Listener listener;
@@ -67,6 +69,12 @@ public class UpdateManager {
     private volatile boolean pluginsChanged = false;
     private volatile boolean packChanged = false;
     private Map<String, String> bundled = new HashMap<>();
+    /* v19 快速完整性校验：APK ZIP 中央目录里的 size+crc32。避免每次启动
+       把 1.2GB 图片/音频全部读一遍；CRC 不一致时才回退到 SHA-256。 */
+    private Map<String, long[]> bundledMeta = new HashMap<>();
+    private String bundledVersion = "";
+    private static final String KEY_INTEGRITY = "integrity_ok";
+    private static final String EXPECTED_CERT = "ed0c9244dd1dbf7b89d47c355d5cf04a5673b85099a8ef2014f72674e60e625a";
 
     public UpdateManager(Context ctx, Listener listener) {
         this.ctx = ctx.getApplicationContext();
@@ -137,6 +145,7 @@ public class UpdateManager {
         try (InputStream in = ctx.getAssets().open("web/bundled.json")) {
             String s = readAll(in);
             JSONObject o = new JSONObject(s);
+            bundledVersion = o.optString("version", "");
             JSONObject files = o.optJSONObject("files");
             if (files != null) {
                 java.util.Iterator<String> it = files.keys();
@@ -145,28 +154,168 @@ public class UpdateManager {
                     bundled.put(k, files.optString(k, ""));
                 }
             }
+            JSONObject meta = o.optJSONObject("meta");
+            if (meta != null) {
+                java.util.Iterator<String> it = meta.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONObject m = meta.optJSONObject(k);
+                    if (m != null) {
+                        bundledMeta.put(k, new long[]{m.optLong("size", -1), m.optLong("crc32", -1)});
+                    }
+                }
+            }
         } catch (Exception e) {
             Log.w(TAG, "no bundled manifest: " + e.getMessage());
         }
     }
 
+    /** 兼容旧入口：v18 不再走远端清单，改为启动完整性校验。 */
     public void check(boolean manual) {
+        checkIntegrity(manual);
+    }
+
+    /** 启动完整性校验：核对 APK 证书、内置 bundled.json 与每个内置文件。 */
+    public void checkIntegrity(boolean manual) {
         if (updating) return;
         updating = true;
         progress = 0;
-        updateStatus = "正在连接更新服务器…";
-        notify(null, 0, true, null, null);
+        updateStatus = manual ? "正在重新校验内置资源…" : "正在校验内置资源…";
+        resStatus = "正在校验内置资源";
+        notify(updateStatus, 0, true, null, resStatus);
         pool.execute(() -> {
             try {
-                doCheck(manual);
+                /* v19：先做每次启动都强制执行的内置完整性校验（快速 CRC 路径）。
+                   只有校验通过后才拉云端清单，只下载差异文件；校验失败不更新，
+                   避免把坏包/被改过的资源继续叠加覆盖层。 */
+                boolean ok = doIntegrity(manual);
+                if (!ok) return;
+                updateStatus = "完整性校验通过，正在检查云端更新…";
+                resStatus = "内置资源 · 完整性校验通过";
+                progress = 100;
+                notify(updateStatus, 100, true, null, resStatus);
+                try {
+                    doCheck(manual);
+                } catch (Exception net) {
+                    Log.w(TAG, "cloud manifest skipped: " + net.getMessage());
+                    resStatus = "内置资源 · 完整性校验通过（云端不可达）";
+                    updateStatus = "已是最新（完整性校验通过，云端暂不可达）";
+                    progress = 100;
+                    updating = false;
+                    notify(updateStatus, 100, false, null, resStatus);
+                }
             } catch (Exception e) {
-                Log.w(TAG, "update failed", e);
-                updateStatus = "更新失败：" + shortMsg(e);
-                resStatus = "内置资源可用";
+                Log.w(TAG, "integrity failed", e);
+                updateStatus = "更新失败：完整性校验异常 " + shortMsg(e);
+                resStatus = "内置资源校验失败 · 可重新下载";
+                progress = 100;
                 updating = false;
-                notify(updateStatus, 0, false, null, resStatus);
+                notify(updateStatus, 100, false, null, resStatus);
             }
         });
+    }
+
+    private boolean doIntegrity(boolean manual) throws Exception {
+        String cert = apkCertSha256();
+        if (!EXPECTED_CERT.equalsIgnoreCase(cert)) {
+            updateStatus = "更新失败：安装包签名不一致";
+            resStatus = "内置资源校验失败 · 请重新下载 APK";
+            progress = 100;
+            updating = false;
+            notify(updateStatus, 100, false, null, resStatus);
+            return false;
+        }
+        if (bundled.isEmpty()) {
+            updateStatus = "更新失败：内置完整性清单缺失";
+            resStatus = "内置资源校验失败 · 请重新下载 APK";
+            progress = 100;
+            updating = false;
+            notify(updateStatus, 100, false, null, resStatus);
+            return false;
+        }
+
+        int total = bundled.size();
+        int done = 0;
+        int bad = 0;
+        long lastNotify = 0;
+        ZipFile zip = null;
+        try {
+            zip = new ZipFile(new File(ctx.getApplicationInfo().sourceDir));
+            for (Map.Entry<String, String> e : bundled.entrySet()) {
+                String rel = e.getKey();
+                String expected = e.getValue();
+                boolean good = false;
+                if (expected != null && expected.length() == 64) {
+                    String assetPath = ("launcher.html".equals(rel) || "update.html".equals(rel))
+                            ? rel : "web/" + rel;
+                    ZipEntry entry = zip.getEntry("assets/" + assetPath);
+                    if (entry != null) {
+                        long[] meta = bundledMeta.get(rel);
+                        if (meta != null && entry.getSize() == meta[0]
+                                && (entry.getCrc() & 0xffffffffL) == (meta[1] & 0xffffffffL)) {
+                            /* 快速路径：ZIP 中央目录的 size+crc32 与打包时一致，无需读文件。 */
+                            good = true;
+                        } else {
+                            /* 元数据缺失或 CRC 不一致时才读资源做 SHA-256 复核。 */
+                            try (InputStream in = ctx.getAssets().open(assetPath)) {
+                                good = sha256(in).equalsIgnoreCase(expected);
+                            } catch (Exception ex) {
+                                good = false;
+                            }
+                        }
+                    }
+                }
+                if (!good) bad++;
+                done++;
+                long now = System.currentTimeMillis();
+                if (now - lastNotify > 200 || done == total) {
+                    lastNotify = now;
+                    progress = (int) (done * 100L / total);
+                    updateStatus = "完整性校验（快速）" + done + "/" + total
+                            + (bad > 0 ? "  异常 " + bad : "");
+                    notify(updateStatus, progress, true, null, null);
+                }
+            }
+        } finally {
+            if (zip != null) try { zip.close(); } catch (Exception ignored) {}
+        }
+
+        if (bad == 0) {
+            sp.edit().putString(KEY_INTEGRITY, versionCode() + ":" + bundledVersion).apply();
+            resStatus = "内置资源 · 完整性校验通过";
+            updateStatus = "完整性校验通过";
+            progress = 100;
+            notify(updateStatus, 100, true, null, resStatus);
+            return true;
+        }
+        sp.edit().remove(KEY_INTEGRITY).apply();
+        resStatus = "内置资源校验失败 · 可重新下载";
+        updateStatus = "更新失败：完整性校验未通过（" + bad + " 个文件）";
+        progress = 100;
+        updating = false;
+        notify(updateStatus, 100, false, null, resStatus);
+        return false;
+    }
+
+    private String versionCode() {
+        try {
+            return String.valueOf(ctx.getPackageManager().getPackageInfo(ctx.getPackageName(), 0).versionCode);
+        } catch (Exception e) {
+            return "0";
+        }
+    }
+
+    private String apkCertSha256() {
+        try {
+            android.content.pm.PackageInfo pi = ctx.getPackageManager()
+                    .getPackageInfo(ctx.getPackageName(), android.content.pm.PackageManager.GET_SIGNATURES);
+            android.content.pm.Signature[] sigs = pi.signatures;
+            if (sigs == null || sigs.length == 0) return "";
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            return hex(md.digest(sigs[0].toByteArray()));
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private void loadDeletedTargets() {
@@ -233,6 +382,18 @@ public class UpdateManager {
 
     private void doCheck(boolean manual) throws Exception {
         JSONObject manifest = fetchManifest();
+        /* v19：完整内置 6070 网页后，云端清单直接来自站点静态根（plain-v1）；
+           encrypted-v1 继续兼容旧加密发布包。两种格式都只下载差异文件。 */
+        String format = manifest.optString("format", "");
+        if (!"plain-v1".equals(format) && !"encrypted-v1".equals(format)) {
+            updateStatus = "已是最新（内置 6070 资源）";
+            resStatus = "内置 6070 资源 · 已就绪";
+            progress = 100;
+            updating = false;
+            notify(updateStatus, 100, false, null, resStatus);
+            sp.edit().putString(KEY_LAST, String.valueOf(System.currentTimeMillis())).apply();
+            return;
+        }
         String version = manifest.optString("version", "");
         JSONArray files = manifest.optJSONArray("files");
         if (files == null) throw new IOException("清单没有 files");
@@ -443,7 +604,7 @@ public class UpdateManager {
         deleteRecursive(webDir);
         deleteRecursive(tmpDir);
         if (packManager != null) packManager.clear();
-        sp.edit().remove(KEY_VERSION).apply();
+        sp.edit().remove(KEY_VERSION).remove(KEY_INTEGRITY).apply();
         resStatus = "内置资源 · 已恢复初始";
         updateStatus = "待检查";
         progress = 0;
@@ -472,6 +633,14 @@ public class UpdateManager {
         if (!s.toLowerCase(Locale.US).endsWith(".apk")) return "";
         if (!s.matches("[A-Za-z0-9._-]+")) return "";
         return s;
+    }
+
+    private String sha256(InputStream in) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] buf = new byte[128 * 1024];
+        int n;
+        while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
+        return hex(md.digest());
     }
 
     private String sha256(File f) {

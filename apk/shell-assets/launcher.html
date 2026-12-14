@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>30杀</title>
+<style>
+  :root{
+    --bg:#0b0d12; --card:rgba(255,255,255,.075); --line:rgba(255,255,255,.14);
+    --txt:#eef2f7; --dim:#98a3b3; --mint:#7ee0c3; --blue:#79b8ff; --warn:#ffcf7a;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0}
+  body{
+    background:
+      radial-gradient(900px 520px at 12% -8%, rgba(121,184,255,.18), transparent 60%),
+      radial-gradient(820px 520px at 92% 12%, rgba(126,224,195,.14), transparent 62%),
+      radial-gradient(700px 600px at 50% 115%, rgba(126,224,195,.08), transparent 60%),
+      var(--bg);
+    color:var(--txt);
+    font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    overflow:hidden;
+  }
+  .wrap{height:100%;display:flex;flex-direction:column;padding:max(18px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom));}
+  header{padding:8px 6px 14px;flex:0 0 auto}
+  .eyebrow{font-size:11px;letter-spacing:.28em;color:var(--mint);opacity:.9;text-transform:uppercase;margin-top:34px}
+  h1{margin:6px 0 2px;font-size:30px;letter-spacing:.16em;font-weight:800}
+  .sub{color:var(--dim);font-size:12.5px;letter-spacing:.04em}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;flex:0 0 auto}
+  .mode{
+    position:relative;min-height:112px;border:1px solid var(--line);border-radius:20px;
+    background:linear-gradient(155deg,rgba(255,255,255,.10),rgba(255,255,255,.035));
+    box-shadow:0 12px 36px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.18);
+    padding:16px 14px;display:flex;flex-direction:column;justify-content:space-between;
+    overflow:hidden;transition:transform .12s ease,opacity .2s ease;
+  }
+  .mode:active{transform:scale(.975)}
+  .mode::after{content:"";position:absolute;inset:-60% -20% auto auto;width:140px;height:140px;border-radius:50%;
+    background:radial-gradient(circle,rgba(126,224,195,.22),transparent 68%);pointer-events:none}
+  .mode.blue::after{background:radial-gradient(circle,rgba(121,184,255,.22),transparent 68%)}
+  .mode .tag{font-size:10px;letter-spacing:.16em;color:var(--mint);font-weight:700}
+  .mode.blue .tag{color:var(--blue)}
+  .mode .name{font-size:19px;font-weight:800;letter-spacing:.06em;margin-top:4px}
+  .mode .desc{font-size:11.5px;color:var(--dim);margin-top:2px}
+  .mode .go{font-size:11px;color:var(--dim);margin-top:12px}
+  .mode .go b{color:var(--txt)}
+  .mode.disabled{opacity:.38;filter:saturate(.4)}
+  .mode.disabled:active{transform:none}
+  .offline-pill{display:none;margin-top:12px;padding:10px 13px;border-radius:14px;border:1px solid rgba(255,207,122,.28);
+    background:rgba(255,207,122,.08);color:var(--warn);font-size:12px}
+  .status-card{margin-top:14px;border:1px solid var(--line);border-radius:18px;padding:12px 14px;
+    background:rgba(0,0,0,.18);flex:0 0 auto}
+  .status-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .status-row .k{font-size:11px;color:var(--dim);letter-spacing:.08em}
+  .status-row .v{font-size:12px;color:var(--txt);text-align:right;max-width:62%;word-break:break-all}
+  .bar{height:4px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:9px;display:none}
+  .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--mint),var(--blue));transition:width .2s}
+  .actions{display:flex;gap:10px;margin-top:12px}
+  .btn{flex:1;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.06);
+    color:var(--txt);font-size:13px;font-weight:700;padding:11px 10px;text-align:center}
+  .btn.primary{background:linear-gradient(135deg,rgba(126,224,195,.92),rgba(121,184,255,.92));color:#081018;border:0}
+  .btn:active{transform:scale(.98)}
+  footer{margin-top:auto;padding:14px 4px 0;color:#667181;font-size:10.5px;line-height:1.7;flex:0 0 auto}
+  footer b{color:#8e9aab;font-weight:600}
+  .spacer{flex:1 1 auto;min-height:8px}
+  @media (max-height: 640px){
+    .mode{min-height:92px;padding:12px}
+    h1{font-size:25px}
+    footer{padding-top:8px}
+  }
+
+  .player-entry{position:absolute;right:18px;left:auto;top:max(18px,env(safe-area-inset-top));z-index:3;border:1px solid rgba(121,184,255,.30);
+    border-radius:999px;background:rgba(121,184,255,.10);color:#b9d7ff;font-size:11px;font-weight:700;
+    letter-spacing:.04em;padding:7px 11px;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .player-entry.logged{color:var(--mint);border-color:rgba(126,224,195,.42);background:rgba(126,224,195,.10)}
+  .player-entry:active{transform:scale(.97)}
+  .announce-bar{display:none;align-items:center;gap:9px;width:100%;margin-top:10px;padding:9px 12px;
+    border:1px solid rgba(255,207,122,.26);border-radius:13px;background:rgba(255,207,122,.075);
+    color:var(--warn);font:12px/1.45 inherit;text-align:left;overflow:hidden}
+  .announce-bar:active{transform:scale(.99)}
+  .announce-bar .announce-tag{flex:0 0 auto;font-size:10px;letter-spacing:.16em;font-weight:800;color:#ffd89a}
+  .announce-bar .announce-preview{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e8d5ae}
+  .announce-bar .announce-arrow{flex:0 0 auto;color:var(--warn);font-size:17px;line-height:1}
+  .announce-text{white-space:pre-wrap;overflow-wrap:anywhere;color:#e7dcc8;font-size:13px;line-height:1.85;
+    max-height:58vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 1px 8px}
+  .announce-text b{color:#fff0ca}
+  .admin-entry{position:absolute;right:18px;top:max(18px,env(safe-area-inset-top));z-index:3;border:1px solid rgba(126,224,195,.26);
+    border-radius:999px;background:rgba(126,224,195,.08);color:var(--mint);font-size:11px;font-weight:700;
+    letter-spacing:.06em;padding:7px 11px}
+  .admin-entry:active{transform:scale(.97)}
+  .admin-modal{position:fixed;left:0;right:0;top:0;bottom:0;z-index:20;display:none;align-items:center;justify-content:center;
+    padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));
+    background:rgba(3,6,10,.72);backdrop-filter:blur(8px);overflow-y:auto;overscroll-behavior:contain}
+  .admin-modal.open{display:flex}
+  .admin-panel{width:min(360px,100%);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:18px;
+    max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;background:linear-gradient(160deg,rgba(24,31,42,.98),rgba(12,16,23,.98));
+    box-shadow:0 24px 70px rgba(0,0,0,.55)}
+  .admin-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+  .admin-head b{font-size:17px;letter-spacing:.08em}
+  .admin-close{border:0;background:transparent;color:var(--dim);font-size:24px;line-height:1;padding:0 4px}
+  .admin-hint{color:var(--dim);font-size:11.5px;margin:0 0 12px}
+  .admin-field{margin-top:9px}
+  .admin-field label{display:block;color:var(--dim);font-size:11px;margin-bottom:4px}
+  .admin-field input{width:100%;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:rgba(0,0,0,.22);
+    color:var(--txt);font-size:15px;padding:10px 11px;outline:none}
+  .admin-field input:focus{border-color:rgba(126,224,195,.62)}
+  .admin-msg{min-height:18px;color:var(--warn);font-size:11.5px;margin-top:9px}
+  .admin-actions{display:flex;gap:9px;margin-top:8px}
+  .admin-actions .btn{font-size:13px;padding:10px}
+  .admin-ok{color:var(--mint);font-size:13px;line-height:1.8;margin:10px 0}
+  .player-tabs{display:flex;gap:7px;margin:2px 0 10px}
+  .player-tab{flex:1;border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:7px 8px;
+    background:transparent;color:var(--dim);font:12px/1.2 inherit}
+  .player-tab.active{color:var(--mint);border-color:rgba(126,224,195,.55);background:rgba(126,224,195,.10)}
+  .player-who{color:var(--txt);font-size:19px;font-weight:800;margin:2px 0 2px;word-break:break-all}
+  .player-sub{color:var(--dim);font-size:11.5px;margin:0 0 10px;word-break:break-all}
+  .player-meta{color:var(--mint);font-size:12px;line-height:1.7;margin:8px 0 2px}
+  @media (max-height:430px){
+    .admin-modal{align-items:flex-start}
+    .admin-panel{padding:13px 14px;border-radius:16px}
+    .admin-head{margin-bottom:2px}
+    .admin-field{margin-top:6px}
+    .admin-field input{padding:8px 10px;font-size:14px}
+    .admin-actions{position:sticky;bottom:-14px;margin-bottom:-14px;padding:9px 0 14px;z-index:2;
+      background:linear-gradient(180deg,rgba(12,16,23,0),#0c1017 28%)}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <button class="player-entry" id="player-entry" type="button" onclick="openPlayerLogin()">玩家登录</button>
+    <div class="eyebrow">NONAME · OFFLINE READY</div>
+    <h1>30杀</h1>
+    <div class="sub">v7 管理员权威 · 旧机自动适配 · 云更新按哈希补齐</div>
+    <button class="announce-bar" id="announce-entry" type="button" onclick="openAnnouncement()">
+      <span class="announce-tag">公告</span>
+      <span class="announce-preview" id="announce-preview">查看公告</span>
+      <span class="announce-arrow">›</span>
+    </button>
+  </header>
+
+  <div class="grid">
+    <div class="mode" id="m-online-new" onclick="openMode('online_new')">
+      <div><div class="tag">ONLINE · 联机</div><div class="name">联机大厅</div><div class="desc">房间大厅 · 服务端权威</div></div>
+      <div class="go">点击进入 <b>›</b></div>
+    </div>
+    <div class="mode blue" id="m-single-new" onclick="openMode('single_new')">
+      <div><div class="tag">OFFLINE · 单机</div><div class="name">单机模式</div><div class="desc">断网可玩 · 本地内核</div></div>
+      <div class="go">点击进入 <b>›</b></div>
+    </div>
+  </div>
+
+  <div class="offline-pill" id="offline-pill">当前无网络：联机入口暂不可用，单机模式可正常进入。</div>
+
+  <div class="status-card">
+    <div class="status-row"><span class="k">本地资源</span><span class="v" id="res-status">正在读取…</span></div>
+    <div class="status-row" style="margin-top:6px"><span class="k">云更新</span><span class="v" id="upd-status">待检查</span></div>
+    <div class="bar" id="bar"><i id="bar-i"></i></div>
+    <div class="actions">
+      <button class="btn primary" onclick="checkUpdate()">检查更新</button>
+      <button class="btn" onclick="clearCache()">清理缓存</button>
+    </div>
+  </div>
+
+  <div class="spacer"></div>
+  <footer>
+    <b>离线说明</b>：单机模式不依赖服务器；联机模式需要网络。旧设备会自动切换到兼容内核，无需手动选版本。云更新只下载与服务器哈希不同的文件或缺失文件，不会整包重下。<br>
+    <b>版本</b>：<span id="ver">v5 稳定壳</span> · 资源 <span id="res-ver">内置</span> · 插件 <span id="plugin-count">0</span>
+  </footer>
+</div>
+
+<div class="admin-modal" id="admin-modal" aria-hidden="true">
+  <div class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+    <div class="admin-head"><b id="admin-title">管理员登录</b><button class="admin-close" type="button" aria-label="关闭" onclick="closeAdminLogin()">×</button></div>
+    <div id="admin-login-view">
+      <div class="admin-field"><label for="admin-user">管理员账号</label><input id="admin-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+      <div class="admin-field"><label for="admin-pass">密码</label><input id="admin-pass" type="password" autocomplete="current-password"></div>
+      <div class="admin-msg" id="admin-msg"></div>
+      <div class="admin-actions"><button class="btn" type="button" onclick="closeAdminLogin()">取消</button><button class="btn primary" id="admin-submit" type="button" onclick="submitAdminLogin()">登录</button></div>
+    </div>
+    <div id="admin-ok-view" hidden>
+      <p class="admin-ok" id="admin-ok-text">管理员会话已建立，本设备 30 分钟内有效。</p>
+      <div class="admin-actions"><button class="btn" type="button" onclick="logoutAdmin()">退出登录</button><button class="btn primary" type="button" onclick="closeAdminLogin()">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="admin-modal" id="player-modal" aria-hidden="true">
+  <div class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="player-title">
+    <div class="admin-head"><b id="player-title">玩家账号</b><button class="admin-close" type="button" aria-label="关闭" onclick="closePlayerLogin()">×</button></div>
+    <div id="player-guest">
+      <p class="admin-hint">登录后联机昵称、战绩和录像会跟着账号走；注册时密码可留空。</p>
+      <div class="player-tabs">
+        <button class="player-tab active" id="player-tab-login" type="button" onclick="playerTab('login')">登录</button>
+        <button class="player-tab" id="player-tab-reg" type="button" onclick="playerTab('reg')">注册</button>
+      </div>
+      <div id="player-login-form">
+        <div class="admin-field"><label for="player-user">账号</label><input id="player-user" type="text" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div class="admin-field"><label for="player-pass">密码</label><input id="player-pass" type="password" maxlength="64" autocomplete="current-password"></div>
+        <div class="admin-msg" id="player-msg"></div>
+        <div class="admin-actions"><button class="btn" type="button" onclick="closePlayerLogin()">取消</button><button class="btn primary" id="player-login-btn" type="button" onclick="submitPlayerLogin()">登录</button></div>
+      </div>
+      <div id="player-reg-form" hidden>
+        <div class="admin-field"><label for="player-reg-user">账号</label><input id="player-reg-user" type="text" maxlength="24" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+        <div class="admin-field"><label for="player-reg-nick">游戏昵称（最多 12 字）</label><input id="player-reg-nick" type="text" maxlength="12" autocomplete="nickname"></div>
+        <div class="admin-field"><label for="player-reg-pass">密码（可选）</label><input id="player-reg-pass" type="password" maxlength="64" autocomplete="new-password" placeholder="留空则仅凭账号登录"></div>
+        <div class="admin-msg" id="player-msg2"></div>
+        <div class="admin-actions"><button class="btn" type="button" onclick="closePlayerLogin()">取消</button><button class="btn primary" id="player-reg-btn" type="button" onclick="submitPlayerRegister()">注册并登录</button></div>
+      </div>
+    </div>
+    <div id="player-current" hidden>
+      <p class="player-who" id="player-who">玩家</p>
+      <p class="player-sub" id="player-sub">账号 · —</p>
+      <p class="player-meta">已登录 · 战绩与录像云同步已开启</p>
+      <div class="admin-msg" id="player-msg3"></div>
+      <div class="admin-actions"><button class="btn" type="button" onclick="playerLogout()">退出登录</button><button class="btn primary" type="button" onclick="closePlayerLogin()">完成</button></div>
+    </div>
+  </div>
+</div>
+
+<div class="admin-modal" id="announce-modal" aria-hidden="true">
+  <div class="admin-panel" role="dialog" aria-modal="true" aria-labelledby="announce-title">
+    <div class="admin-head"><b id="announce-title">公告</b><button class="admin-close" type="button" aria-label="关闭" onclick="closeAnnouncement()">×</button></div>
+    <div class="announce-text" id="announce-text"></div>
+    <div class="admin-actions"><button class="btn primary" type="button" onclick="closeAnnouncement()">知道了</button></div>
+  </div>
+</div>
+
+<script>
+  var state = { offline:false, updating:false, version:"最终版" };
+  function $(id){ return document.getElementById(id); }
+  function bridge(){
+    try { return window.Android || null; } catch(e){ return null; }
+  }
+  function openMode(m){
+    if (state.updating) return;
+    var isOnline = (m === "online_new" || m === "online_old");
+    if (state.offline && isOnline) {
+      toast("当前无网络，联机入口不可用");
+      return;
+    }
+    if (isOnline && !playerUser) {
+      pendingOnlineMode = m;
+      openPlayerLogin();
+      playerSetMsg(playerMsg, "请先登录玩家账号，再进入联机");
+      return;
+    }
+    var b = bridge();
+    if (b && b.openMode) b.openMode(m);
+    else toast("请在 APK 内打开");
+  }
+  function checkUpdate(){
+    if (state.updating) return;
+    var b = bridge();
+    if (b && b.checkUpdate) { state.updating = true; $("upd-status").textContent = "正在检查…"; $("bar").style.display = "block"; b.checkUpdate(); }
+    else $("upd-status").textContent = "仅 APK 支持云更新";
+  }
+  function clearCache(){
+    var b = bridge();
+    if (b && b.clearCache) b.clearCache(); else toast("仅 APK 支持");
+  }
+  function toast(msg){
+    var el = document.createElement("div");
+    el.textContent = msg;
+    el.style.cssText = "position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:rgba(10,14,20,.92);color:#eef2f7;border:1px solid rgba(255,255,255,.16);padding:9px 14px;border-radius:12px;font-size:12px;z-index:9;max-width:80vw;text-align:center";
+    document.body.appendChild(el);
+    setTimeout(function(){ el.remove(); }, 1900);
+  }
+  window.onNativeStatus = function(json){
+    try {
+      var s = typeof json === "string" ? JSON.parse(json) : json;
+      state.offline = !!s.offline;
+      state.updating = !!s.updating;
+      if (s.version) { state.version = s.version; $("ver").textContent = s.version; }
+      if (s.resVersion) $("res-ver").textContent = s.resVersion;
+      $("res-status").textContent = s.resStatus || (s.offline ? "内置资源 · 离线可用" : "内置资源 · 已就绪");
+      if (s.updateStatus) $("upd-status").textContent = s.updateStatus;
+      if (typeof s.plugins === "number" && $("plugin-count")) $("plugin-count").textContent = s.plugins;
+      if (typeof s.progress === "number") {
+        $("bar").style.display = s.updating ? "block" : "none";
+        $("bar-i").style.width = Math.max(0, Math.min(100, s.progress)) + "%";
+      }
+      $("offline-pill").style.display = s.offline ? "block" : "none";
+      ["m-online-new"].forEach(function(id){
+        var el = $(id);
+        if (!el) return;
+        el.classList.toggle("disabled", !!s.offline);
+        el.style.pointerEvents = s.offline ? "none" : "auto";
+      });
+      if (!s.updating && $("bar").style.display === "block" && s.progress >= 100) {
+        setTimeout(function(){ $("bar").style.display = "none"; }, 1200);
+      }
+    } catch(e){}
+  };
+  window.onNativePlugins = function(json){
+    try {
+      var arr = typeof json === "string" ? JSON.parse(json) : json;
+      if ($("plugin-count")) $("plugin-count").textContent = (arr && arr.length) ? arr.length : 0;
+    } catch(e){}
+  };
+  window.onNativeUpdate = function(json){
+    try {
+      var s = typeof json === "string" ? JSON.parse(json) : json;
+      state.updating = !!s.updating;
+      if (s.text) $("upd-status").textContent = s.text;
+      if (typeof s.progress === "number") {
+        $("bar").style.display = s.updating ? "block" : "none";
+        $("bar-i").style.width = Math.max(0, Math.min(100, s.progress)) + "%";
+      }
+    } catch(e){}
+  };
+
+  /* ---------------- 公告：与网页启动器共用 /__launcher/config ---------------- */
+  var announceModal = $("announce-modal");
+  var announceText = "";
+  function openAnnouncement(){
+    if (!announceModal || !announceText) return;
+    $("announce-text").textContent = announceText;
+    announceModal.classList.add("open");
+    announceModal.setAttribute("aria-hidden","false");
+  }
+  function closeAnnouncement(){
+    if (!announceModal) return;
+    announceModal.classList.remove("open");
+    announceModal.setAttribute("aria-hidden","true");
+    try {
+      if (announceText) localStorage.setItem("noname_apk_announce_seen", announceText);
+    } catch(e){}
+  }
+  function loadAnnouncement(){
+    fetch("/__launcher/config", { credentials:"same-origin", cache:"no-store", headers:{ "Accept":"application/json" } })
+      .then(function(r){ return r.json().catch(function(){ return {}; }); })
+      .then(function(j){
+        var text = (j && j.ok && j.data && j.data.announcement) || "";
+        if (!text) { $("announce-entry").style.display = "none"; return; }
+        announceText = text;
+        $("announce-text").textContent = text;
+        $("announce-preview").textContent = text.split("\n")[0] || "查看公告";
+        $("announce-entry").style.display = "flex";
+        try {
+          if (localStorage.getItem("noname_apk_announce_seen") !== text) {
+            setTimeout(openAnnouncement, 220);
+          }
+        } catch(e){}
+      })
+      .catch(function(){ $("announce-entry").style.display = "none"; });
+  }
+  if (announceModal) {
+    announceModal.addEventListener("click", function(e){ if (e.target === announceModal) closeAnnouncement(); });
+  }
+  document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && announceModal && announceModal.classList.contains("open")) closeAnnouncement();
+  });
+  setTimeout(loadAnnouncement, 320);
+
+  /* ---------------- 玩家账号（注册 / 登录 / 昵称 / 战绩云同步） ---------------- */
+  var playerModal = $("player-modal");
+  var playerGuest = $("player-guest"), playerCurrent = $("player-current");
+  var playerEntry = $("player-entry");
+  var playerMsg = $("player-msg"), playerMsg2 = $("player-msg2"), playerMsg3 = $("player-msg3");
+  var playerUser = null;
+  var pendingOnlineMode = null;
+  function playerSetMsg(el, text){ if(el) el.textContent = text || ""; }
+  function playerTab(which){
+    var login = which !== "reg";
+    $("player-tab-login").classList.toggle("active", login);
+    $("player-tab-reg").classList.toggle("active", !login);
+    $("player-login-form").hidden = !login;
+    $("player-reg-form").hidden = login;
+  }
+  function playerApply(user){
+    playerUser = user || null;
+    if (user) {
+      playerGuest.hidden = true;
+      playerCurrent.hidden = false;
+      $("player-who").textContent = user.nickname || user.username || "玩家";
+      $("player-sub").textContent = "账号 · " + (user.username || "—");
+      playerEntry.textContent = user.nickname || user.username || "玩家";
+      playerEntry.classList.add("logged");
+      try {
+        window.__OPS_PLAYER_NAME = user.nickname || user.username;
+        window.__OPS_PLAYER_ACCOUNT = user.username || "";
+        var key = "noname_0.9_config";
+        var cfg = {};
+        try { cfg = JSON.parse(localStorage.getItem(key) || "{}") || {}; } catch(e) { cfg = {}; }
+        cfg.connect_nickname = user.nickname || user.username;
+        localStorage.setItem(key, JSON.stringify(cfg));
+      } catch(e) {}
+    } else {
+      playerGuest.hidden = false;
+      playerCurrent.hidden = true;
+      playerEntry.textContent = "玩家登录";
+      playerEntry.classList.remove("logged");
+      try { window.__OPS_PLAYER_NAME = ""; window.__OPS_PLAYER_ACCOUNT = ""; } catch(e) {}
+    }
+    if (user) consumePendingOnline();
+  }
+  function consumePendingOnline(){
+    if (!pendingOnlineMode || !playerUser) return;
+    var m = pendingOnlineMode;
+    pendingOnlineMode = null;
+    closePlayerLogin();
+    setTimeout(function(){ openMode(m); }, 0);
+  }
+  function playerRequest(url, body){
+    var opt = { credentials:"same-origin", cache:"no-store", headers:{ "Accept":"application/json" } };
+    if (body) {
+      opt.method = "POST";
+      opt.headers["Content-Type"] = "application/json";
+      opt.body = JSON.stringify(body);
+    }
+    return fetch(url, opt).then(function(r){
+      return r.json().catch(function(){ return {}; }).then(function(j){ return { ok:r.ok, body:j || {} }; });
+    });
+  }
+  function playerRefresh(){
+    return playerRequest("/__account/me").then(function(x){
+      if (x.ok && x.body && x.body.ok && x.body.data && x.body.data.user) {
+        playerApply(x.body.data.user);
+      } else {
+        playerApply(null);
+      }
+    }).catch(function(){ playerApply(null); });
+  }
+  function openPlayerLogin(){
+    playerModal.classList.add("open");
+    playerModal.setAttribute("aria-hidden","false");
+    playerSetMsg(playerMsg,""); playerSetMsg(playerMsg2,""); playerSetMsg(playerMsg3,"");
+    if (playerUser) playerApply(playerUser);
+    playerRefresh();
+  }
+  function closePlayerLogin(){
+    playerModal.classList.remove("open");
+    playerModal.setAttribute("aria-hidden","true");
+    $("player-pass").value = "";
+    pendingOnlineMode = null;
+  }
+  function submitPlayerLogin(){
+    var u = $("player-user").value.trim();
+    var p = $("player-pass").value;
+    if (!u) { playerSetMsg(playerMsg,"请输入账号"); return; }
+    playerSetMsg(playerMsg,"正在登录…");
+    $("player-login-btn").disabled = true;
+    playerRequest("/__account/login", { username:u, password:p }).then(function(x){
+      if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "登录失败");
+      var user = x.body.data && x.body.data.user;
+      playerApply(user);
+      playerSetMsg(playerMsg,"");
+      toast("玩家登录成功");
+    }).catch(function(e){
+      playerSetMsg(playerMsg, e && e.message ? e.message : "登录失败");
+    }).finally(function(){ $("player-login-btn").disabled = false; });
+  }
+  function submitPlayerRegister(){
+    var u = $("player-reg-user").value.trim();
+    var n = $("player-reg-nick").value.trim();
+    var p = $("player-reg-pass").value;
+    if (!u) { playerSetMsg(playerMsg2,"请输入账号"); return; }
+    if (!n) { playerSetMsg(playerMsg2,"请输入游戏昵称"); return; }
+    playerSetMsg(playerMsg2,"正在注册…");
+    $("player-reg-btn").disabled = true;
+    playerRequest("/__account/register", { username:u, nickname:n, password:p }).then(function(x){
+      if (!x.ok || !x.body || !x.body.ok) throw new Error((x.body && x.body.error) || "注册失败");
+      var user = x.body.data && x.body.data.user;
+      playerApply(user);
+      playerSetMsg(playerMsg2,"");
+      toast("注册成功，已登录");
+    }).catch(function(e){
+      playerSetMsg(playerMsg2, e && e.message ? e.message : "注册失败");
+    }).finally(function(){ $("player-reg-btn").disabled = false; });
+  }
+  function playerLogout(){
+    playerSetMsg(playerMsg3,"正在退出…");
+    playerRequest("/__account/logout", {}).then(function(){
+      playerApply(null);
+      playerTab("login");
+      playerSetMsg(playerMsg3,"已退出登录");
+      toast("已退出玩家账号");
+    }).catch(function(e){
+      playerSetMsg(playerMsg3, e && e.message ? e.message : "退出失败");
+    });
+  }
+  setTimeout(playerRefresh, 600);
+
+  /* ---------------- 管理员登录（APK 启动页，同源 Cookie 会话） ---------------- */
+  var adminModal = $("admin-modal");
+  var adminLoginView = $("admin-login-view"), adminOkView = $("admin-ok-view");
+  var adminUser = $("admin-user"), adminPass = $("admin-pass"), adminMsg = $("admin-msg");
+  function fitAdminModal(){
+    if(!adminModal) return;
+    var vv=window.visualViewport;
+    var vh=(vv&&vv.height)?vv.height:window.innerHeight;
+    var vt=(vv&&typeof vv.offsetTop==="number")?vv.offsetTop:0;
+    adminModal.style.top=vt+"px";
+    adminModal.style.height=Math.max(180,vh)+"px";
+    adminModal.style.bottom="auto";
+    var panel=adminModal.querySelector(".admin-panel");
+    if(panel) panel.style.maxHeight=Math.max(150,vh-16)+"px";
+  }
+  function focusAdminField(el){
+    if(!el) return;
+    setTimeout(function(){ try{ el.scrollIntoView({block:"center"}); fitAdminModal(); }catch(e){} },220);
+  }
+  function adminSetMsg(t){ if(adminMsg) adminMsg.textContent = t || ""; }
+  function adminCryptoReady(){ return !!(window.crypto && window.crypto.subtle); }
+  function adminUtf8(t){
+    if (window.TextEncoder) return new TextEncoder().encode(t);
+    var e = unescape(encodeURIComponent(t)), o = new Uint8Array(e.length);
+    for (var i=0;i<e.length;i++) o[i]=e.charCodeAt(i);
+    return o;
+  }
+  function adminB64(buf){
+    var b = new Uint8Array(buf), s="", c=0x8000;
+    for (var i=0;i<b.length;i+=c) s += String.fromCharCode.apply(null,b.subarray(i,i+c));
+    return btoa(s);
+  }
+  function adminEncrypt(payload, jwk){
+    var rsa;
+    return crypto.subtle.importKey("jwk",jwk,{name:"RSA-OAEP",hash:"SHA-256"},false,["encrypt"]).then(function(k){
+      rsa=k; return crypto.subtle.generateKey({name:"AES-GCM",length:256},true,["encrypt"]);
+    }).then(function(aes){
+      var iv=crypto.getRandomValues(new Uint8Array(12));
+      return crypto.subtle.encrypt({name:"AES-GCM",iv:iv},aes,adminUtf8(JSON.stringify(payload))).then(function(cipher){
+        return crypto.subtle.exportKey("raw",aes).then(function(raw){
+          return crypto.subtle.encrypt({name:"RSA-OAEP"},rsa,raw).then(function(wrapped){
+            return {iv:adminB64(iv),data:adminB64(cipher),key:adminB64(wrapped)};
+          });
+        });
+      });
+    });
+  }
+  function adminShowLogin(){ adminLoginView.hidden=false; adminOkView.hidden=true; adminSetMsg(""); }
+  function adminShowOk(text){ adminLoginView.hidden=true; adminOkView.hidden=false; $("admin-ok-text").textContent=text||"管理员会话已建立，本设备 30 分钟内有效。"; }
+  function openAdminLogin(){
+    adminModal.classList.add("open"); adminModal.setAttribute("aria-hidden","false");
+    adminShowLogin(); adminPass.value=""; adminSetMsg("正在检查登录状态…");
+    fitAdminModal(); setTimeout(fitAdminModal,80);
+    fetch("/__admin/session",{credentials:"same-origin",cache:"no-store"}).then(function(r){
+      return r.json().then(function(j){ return {ok:r.ok,body:j||{}}; });
+    }).then(function(x){
+      if (x.ok && x.body && x.body.ok) adminShowOk("管理员已登录，本设备 30 分钟内有效。");
+      else adminSetMsg("");
+    }).catch(function(){ adminSetMsg(""); });
+    if(window.innerHeight>=560){ setTimeout(function(){ try{adminUser.focus();focusAdminField(adminUser);}catch(e){} }, 30); }
+  }
+  function closeAdminLogin(){ adminModal.classList.remove("open"); adminModal.setAttribute("aria-hidden","true"); adminPass.value=""; }
+  function submitAdminLogin(){
+    var u=adminUser.value.trim(), p=adminPass.value;
+    if(!u||!p){adminSetMsg("请输入管理员账号和密码");return;}
+    if(!adminCryptoReady()){adminSetMsg("当前 WebView 不支持安全加密，请更新 Android System WebView");return;}
+    adminSetMsg("正在建立安全通道…");
+    var challenge=null;
+    fetch("/__admin/login-challenge",{credentials:"same-origin",cache:"no-store",headers:{"Accept":"application/json"}})
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,body:j||{}};});})
+      .then(function(x){
+        if(!x.ok||!x.body||!x.body.ok||!x.body.data) throw new Error((x.body&&x.body.error)||"安全通道建立失败");
+        challenge=x.body.data;
+        if(!challenge.challengeId||!challenge.publicKey) throw new Error("安全通道数据不完整");
+        adminSetMsg("正在加密登录信息…");
+        return adminEncrypt({u:u,p:p,cid:challenge.challengeId,n:challenge.nonce,t:Date.now()},challenge.publicKey);
+      })
+      .then(function(envelope){
+        adminSetMsg("正在验证…");
+        return fetch("/__admin/login",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({challengeId:challenge.challengeId,envelope:envelope})});
+      })
+      .then(function(r){return r.json().then(function(j){return {ok:r.ok,body:j||{}};});})
+      .then(function(x){
+        if(!x.ok||!x.body||!x.body.ok) throw new Error((x.body&&x.body.error)||"登录失败");
+        adminPass.value="";
+        adminShowOk("管理员登录成功，本设备 30 分钟内有效。现在进入联机，首次打开选项会直接启用管理员功能。");
+        toast("管理员登录成功");
+      })
+      .catch(function(e){adminSetMsg(e&&e.message?e.message:"登录失败");adminPass.value="";});
+  }
+  function logoutAdmin(){
+    fetch("/__admin/logout",{method:"POST",credentials:"same-origin",cache:"no-store"}).finally(function(){
+      adminShowLogin(); adminSetMsg("已退出管理员登录"); adminPass.value="";
+    });
+  }
+  if (adminModal) adminModal.addEventListener("click", function(e){ if(e.target===adminModal) closeAdminLogin(); });
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && adminModal && adminModal.classList.contains("open")) closeAdminLogin(); });
+  window.addEventListener("resize", fitAdminModal);
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitAdminModal); }
+  document.addEventListener("focusin", function(e){
+    if (adminModal && adminModal.classList.contains("open") && e.target && e.target.tagName === "INPUT") focusAdminField(e.target);
+  });
+
+  (function(){
+    var b = bridge();
+    if (b && b.getState) {
+      try { window.onNativeStatus(b.getState()); } catch(e){}
+    } else {
+      $("res-status").textContent = "网页预览 · 非 APK";
+    }
+  })();
+</script>
+</body>
+</html>

@@ -34,6 +34,7 @@ import android.widget.Toast;
 
 import com.noname.sgs.plugin.PluginManager;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
@@ -49,9 +50,18 @@ import java.net.URLDecoder;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Arrays;
+import javax.crypto.Cipher;
+import javax.crypto.Mac;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.SecretKeySpec;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -70,6 +80,18 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
     private static final boolean SHELL_ONLY = false;
     // 第二轮：新版/旧版按钮直接打开线上网页，验证网页版自动分流与新/旧版在线链路。
     private static final boolean ONLINE_LINK_TEST = false;
+    // 网页代码文件在 APK 内以 NMF1 + IV + AES-256-GCM 密文保存，读取时在内存解密。
+    // 这只是提高静态提取门槛，密钥仍在 APK 内，不能当作强 DRM。
+    private static final byte[] ENC_KEY = new byte[]{
+            (byte)0x7e,(byte)0x30,(byte)0xd1,(byte)0x50,(byte)0xdf,(byte)0xb5,(byte)0x90,(byte)0x87,
+            (byte)0xc4,(byte)0x18,(byte)0x17,(byte)0x22,(byte)0xfe,(byte)0x69,(byte)0x52,(byte)0x77,
+            (byte)0x54,(byte)0x04,(byte)0x0a,(byte)0x87,(byte)0x77,(byte)0x27,(byte)0x33,(byte)0x62,
+            (byte)0x69,(byte)0x28,(byte)0xda,(byte)0xce,(byte)0xd9,(byte)0x87,(byte)0xb7,(byte)0x85
+    };
+    private static final byte[] ENC_MAGIC = new byte[]{'N','M','F','1'};
+    // APK 官方客户端令牌密钥：与服务器 /data/apk-client.secret 一致。
+    // 仅用于联机大厅轻校验；密钥在 APK 内，能被逆向提取，不是强 DRM。
+    private static final String APK_CLIENT_SECRET_HEX = "6e29065a531f18ab77121d32216d86507a3640fe42653f8b55bda57e6cf05be6";
 
     private WebView web;
     private FrameLayout root;
@@ -108,7 +130,9 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
             if (plugins != null) plugins.reload();
         }, 260);
         ui.postDelayed(() -> {
-            if (!SHELL_ONLY && networkAvailable() && updater != null && !updater.isUpdating()) updater.check(false);
+            /* v19：完整性校验是本地动作，离线也必须执行；云端清单拉取失败
+               会在 UpdateManager 内部降级为“完整性通过，云端暂不可达”。 */
+            if (!SHELL_ONLY && updater != null && !updater.isUpdating()) updater.checkIntegrity(false);
         }, 1200);
     }
 
@@ -150,7 +174,7 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
-        s.setUserAgentString(s.getUserAgentString() + " NonameAPK/7");
+        s.setUserAgentString(s.getUserAgentString() + " NonameAPK/21");
         s.setTextZoom(100);
         try {
             web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
@@ -254,6 +278,12 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
 
     private final class Bridge {
         @JavascriptInterface
+        public String clientToken() {
+            /* v18 不再向页面暴露 APK 令牌，联机大厅不靠它做校验。 */
+            return "";
+        }
+
+        @JavascriptInterface
         public void openMode(String mode) {
             ui.post(() -> MainActivity.this.openMode(mode));
         }
@@ -272,7 +302,13 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
                 });
                 return;
             }
-            ui.post(() -> updater.check(true));
+            /* 自动启动走缓存；用户点“重新校验”走 recheck() 强制全量。 */
+            ui.post(() -> updater.checkIntegrity(false));
+        }
+
+        @JavascriptInterface
+        public void recheck() {
+            ui.post(() -> updater.checkIntegrity(true));
         }
 
         @JavascriptInterface
@@ -393,6 +429,8 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
             tag = "new";
         } else if ("old".equals(mode) || "online_old".equals(mode) || "single_old".equals(mode)) {
             tag = "old";
+        } else if ("old_single".equals(mode) || "online_old_single".equals(mode) || "single_old_single".equals(mode)) {
+            tag = "old_single";
         } else {
             return;
         }
@@ -402,20 +440,32 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
         pageIsLauncher = false;
         bootPage = false;
         applyGameOrientation();
-        String asset = "new/index.html";
-        String base = BASE + "/single2/";
+        boolean old = "old".equals(tag);
+        boolean oldSingle = "old_single".equals(tag);
+        String asset = oldSingle ? "old_single/index.html" : (old ? "old/index.html" : "new/index.html");
+        String base = BASE + (oldSingle ? "/single-legacy/" : (old ? "/legacy2/" : "/single2/"));
         String html = readWebPage(asset);
         if (html == null || html.isEmpty()) {
             currentMode = "";
             pageIsLauncher = true;
             offlineMode = false;
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-            toast("资源未安装：APK 内置 web/new 缺失");
+            toast("资源未安装：APK 内置 web/" + (oldSingle ? "old_single" : (old ? "old" : "new")) + " 缺失");
             pushState();
             return;
         }
-        String tagScript = "<script>window.__NONAME_APK_TAG__=\"" + tag + "\";window.__NONAME_APK__=true;</script>";
-        html = html.replaceFirst("(?i)<head>", "<head>" + tagScript);
+        /* v18：纯原版 6070 内置资源。联机大厅不再做 APK 令牌/房间校验，
+           这里只保留 WebSocket 地址补全，不再注入 APK 身份或禁用扩展。 */
+        String tagScript = "<script>(function(){try{var N=window.WebSocket;if(!N||N.__NONAME_WRAPPED__)return;" +
+                "function W(url,protocols){try{var s=String(url);" +
+                "try{var uo=new URL(s);if(/^www\\.rhfjmqsvd\\.nyat\\.app$/i.test(uo.hostname)){if(!uo.port)uo.port='62464';if(!uo.pathname||uo.pathname==='/')uo.pathname='/ws';s=uo.href;}}catch(e0){}" +
+                "return protocols===undefined?new N(s):new N(s,protocols);}catch(e){return protocols===undefined?new N(url):new N(url,protocols);}}" +
+                "W.prototype=N.prototype;['CONNECTING','OPEN','CLOSING','CLOSED'].forEach(function(k){try{W[k]=N[k];}catch(e){}});" +
+                "W.__NONAME_WRAPPED__=true;window.WebSocket=W;}catch(e){}})();</script>";
+        int headAt = html.toLowerCase(java.util.Locale.ROOT).indexOf("<head>");
+        if (headAt >= 0) {
+            html = html.substring(0, headAt + 6) + tagScript + html.substring(headAt + 6);
+        }
         web.loadDataWithBaseURL(base, html, "text/html", "UTF-8", null);
         ui.postDelayed(() -> {
             if (!pageIsLauncher) applyGameOrientation();
@@ -450,19 +500,12 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
         web.loadDataWithBaseURL(BASE + "/", html, "text/html", "UTF-8", null);
     }
 
-    /* 游戏首页（不是启动页）：更新完成后再加载，启动页不碰这里。 */
+    /* 游戏首页：新 WebView 进 6070 new；旧 Android WebView 直接进 old_single，
+       不再先加载 new 再白屏。V20 同时内置 old/old_single，保证离线也能启动。 */
     private void loadLauncher() {
-        pageIsLauncher = true;
+        pageIsLauncher = false;
         bootPage = false;
-        currentMode = "";
-        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
-        String html = readWebText("launcher.html");
-        if (html == null || html.isEmpty()) html = readAssetText("launcher.html");
-        if (html != null) {
-            web.loadDataWithBaseURL(BASE + "/", html, "text/html", "UTF-8", null);
-        } else {
-            web.loadUrl(LAUNCHER);
-        }
+        openMode(isLegacyWebView() ? "old_single" : "new");
     }
 
     /* ---------------- 插件 API 的稳定入口（供 PluginContext 调用） ---------------- */
@@ -498,7 +541,7 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
             toast("稳定壳测试版未内置资源，暂不检查更新");
             return;
         }
-        ui.post(() -> updater.check(true));
+        ui.post(() -> updater.checkIntegrity(true));
     }
 
     public void reloadPluginsPublic() {
@@ -516,6 +559,57 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
             web.evaluateJavascript("window.onNativePlugins && window.onNativePlugins(" + JSONObject.quote(safe) + ");", null);
             pushState();
         });
+    }
+
+    /** 稳定设备标识：用于官方 APK 的无账号访客身份，避免同一设备每次连接都换人。 */
+    private String buildApkDeviceId() {
+        try {
+            String id = Settings.Secure.getString(getContentResolver(), Settings.Secure.ANDROID_ID);
+            if (id != null && id.length() >= 8) return id;
+        } catch (Exception ignored) {}
+        try {
+            android.content.SharedPreferences sp = getSharedPreferences("noname_apk_device", MODE_PRIVATE);
+            String id = sp.getString("id", "");
+            if (id == null || id.isEmpty()) {
+                id = UUID.randomUUID().toString().replace("-", "");
+                sp.edit().putString("id", id).apply();
+            }
+            return id;
+        } catch (Exception e) {
+            return "unknown";
+        }
+    }
+
+    /** APK 官方客户端短令牌：ts.nonce.HMAC-SHA256(secret, ts.nonce)，有效期 5 分钟。 */
+    private static String buildApkClientToken() {
+        try {
+            long ts = System.currentTimeMillis() / 1000L;
+            byte[] rnd = new byte[4];
+            new SecureRandom().nextBytes(rnd);
+            StringBuilder nonce = new StringBuilder();
+            for (byte b : rnd) nonce.append(String.format("%02x", b & 0xff));
+            String payload = ts + "." + nonce;
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(hexToBytes(APK_CLIENT_SECRET_HEX), "HmacSHA256"));
+            return payload + "." + toHex(mac.doFinal(payload.getBytes("UTF-8")));
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static byte[] hexToBytes(String hex) {
+        int n = hex.length() / 2;
+        byte[] out = new byte[n];
+        for (int i = 0; i < n; i++) {
+            out[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+        }
+        return out;
+    }
+
+    private static String toHex(byte[] data) {
+        StringBuilder sb = new StringBuilder(data.length * 2);
+        for (byte b : data) sb.append(String.format("%02x", b & 0xff));
+        return sb.toString();
     }
 
     private boolean isLegacyWebView() {
@@ -545,7 +639,11 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
     }
 
     private String rootForPath(String path) {
-        // 单文件兼容版：所有版本前缀都落到同一份 web/new，旧核心目录不再参与。
+        // APK 手动新旧分流：legacy2 走 web/old，single-legacy 走 web/old_single，其余走 web/new。
+        if (path != null) {
+            if (path.startsWith("/legacy2")) return "old";
+            if (path.startsWith("/single-legacy")) return "old_single";
+        }
         return "new";
     }
 
@@ -566,6 +664,8 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
     }
 
     private String prefixForRoot(String root) {
+        if ("old".equals(root)) return "/legacy2/";
+        if ("old_single".equals(root)) return "/single-legacy/";
         return "/single2/";
     }
 
@@ -596,6 +696,13 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
         // v8：网页层只跑本地 JS/CSS/图片；联机数据走 WebSocket，不再回源拉网页脚本。
         boolean allowNetwork = false;
 
+        // 6070 的 BrowserAdapter 通过 /checkFile、/getFileList、/readFile 访问文件系统。
+        // APK 没有 Node 后端，这里直接把请求映射到 assets/覆盖层，避免 browserReady()
+        // 初始化失败后 game.checkFile 未安装、新版 loadConfig 启动即崩。
+        if (path.equals("/checkFile") || path.equals("/getFileList") || path.equals("/readFile")) {
+            return handleFsApi(path, u, headers);
+        }
+
         if (path.equals("/preload.js")) {
             String root = rootFromReferer(headers);
             String js = "export { default } from \"" + prefixForRoot(root) + "noname/init/browser.js\";\n";
@@ -612,7 +719,15 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
             return null;
         }
         if (path.equals("/__online-admin.js") || path.equals("/__online-account.js") || path.equals("/__online-room.js")) {
-            if (offlineMode) return textResponse("application/javascript", "/* Noname APK offline: online bridge skipped */\n");
+            if (offlineMode) {
+                /* V20：离线时管理员入口也要能打开；脚本本身随 APK 内置，
+                   登录/保存仍需要联网，未联网只会提示接口不可达。 */
+                if (path.equals("/__online-admin.js")) {
+                    String adminJs = readAssetText("web/__online-admin.js");
+                    if (adminJs != null && !adminJs.isEmpty()) return textResponse("application/javascript", adminJs);
+                }
+                return textResponse("application/javascript", "/* Noname APK offline: online bridge skipped */\n");
+            }
             return null;
         }
 
@@ -671,6 +786,142 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
                 commonHeaders(), new ByteArrayInputStream(new byte[0]));
     }
 
+    /**
+     * 给 6070 的 BrowserAdapter 提供只读文件系统接口。
+     * 路径相对当前 new/old 根，先查可写覆盖层，再查 APK assets。
+     */
+    private WebResourceResponse handleFsApi(String path, Uri u, Map<String, String> headers) {
+        String root = rootFromReferer(headers);
+        JSONObject out = new JSONObject();
+        try {
+            if (path.equals("/checkFile")) {
+                String name = cleanFsPath(u.getQueryParameter("fileName"));
+                String type = name == null ? null : fsType(root, name);
+                out.put("success", true);
+                out.put("data", type == null ? JSONObject.NULL : type);
+                return jsonResponse(out, 200);
+            }
+
+            if (path.equals("/getFileList")) {
+                String dir = cleanFsPath(u.getQueryParameter("dir"));
+                JSONArray folders = new JSONArray();
+                JSONArray files = new JSONArray();
+                if (dir != null) collectFsEntries(root, dir, folders, files);
+                JSONObject data = new JSONObject();
+                data.put("folders", folders);
+                data.put("files", files);
+                out.put("success", true);
+                out.put("data", data);
+                return jsonResponse(out, 200);
+            }
+
+            String name = cleanFsPath(u.getQueryParameter("fileName"));
+            byte[] data = name == null ? null : readFsFile(root, name);
+            if (data == null) {
+                out.put("success", false);
+                out.put("errorMsg", "file not found");
+                return jsonResponse(out, 404);
+            }
+            out.put("success", true);
+            out.put("data", Base64.encodeToString(data, Base64.NO_WRAP));
+            return jsonResponse(out, 200);
+        } catch (Exception e) {
+            try {
+                out.put("success", false);
+                out.put("errorMsg", e.getMessage() == null ? e.toString() : e.getMessage());
+            } catch (Exception ignored) {}
+            return jsonResponse(out, 500);
+        }
+    }
+
+    private String cleanFsPath(String value) {
+        if (value == null) return null;
+        String s = value.replace('\\', '/');
+        while (s.startsWith("/")) s = s.substring(1);
+        while (s.endsWith("/")) s = s.substring(0, s.length() - 1);
+        if (s.contains("..")) return null;
+        return s;
+    }
+
+    private File overlayFsFile(String root, String rel) {
+        String p = rel == null || rel.isEmpty() ? root : root + "/" + rel;
+        return new File(new File(getFilesDir(), "web"), p);
+    }
+
+    private String fsType(String root, String rel) {
+        File f = overlayFsFile(root, rel);
+        if (f.isFile()) return "file";
+        if (f.isDirectory()) return "directory";
+        String asset = "web/" + root + (rel == null || rel.isEmpty() ? "" : "/" + rel);
+        if (assetFileExists(asset)) return "file";
+        if (assetDirExists(asset)) return "directory";
+        return null;
+    }
+
+    private void collectFsEntries(String root, String rel, JSONArray folders, JSONArray files) throws Exception {
+        Set<String> dirs = new LinkedHashSet<>();
+        Set<String> names = new LinkedHashSet<>();
+        File od = overlayFsFile(root, rel);
+        File[] children = od.isDirectory() ? od.listFiles() : null;
+        if (children != null) {
+            for (File c : children) names.add(c.getName());
+        }
+        String asset = "web/" + root + (rel == null || rel.isEmpty() ? "" : "/" + rel);
+        String[] assets = assetDirExists(asset) ? getAssets().list(asset) : null;
+        if (assets != null) {
+            for (String name : assets) names.add(name);
+        }
+        for (String name : names) {
+            String childRel = rel == null || rel.isEmpty() ? name : rel + "/" + name;
+            String type = fsType(root, childRel);
+            if ("directory".equals(type)) dirs.add(name);
+            else if ("file".equals(type)) files.put(name);
+        }
+        for (String d : dirs) folders.put(d);
+    }
+
+    private byte[] readFsFile(String root, String rel) {
+        try {
+            File f = overlayFsFile(root, rel);
+            if (f.isFile()) {
+                try (InputStream in = new FileInputStream(f)) {
+                    return decryptIfNeeded(readAllBytes(in));
+                }
+            }
+            String asset = "web/" + root + "/" + rel;
+            InputStream in = openAsset(asset);
+            if (in == null) return null;
+            try (InputStream input = in) {
+                return decryptIfNeeded(readAllBytes(input));
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean assetFileExists(String asset) {
+        try (InputStream in = getAssets().open(asset)) {
+            return in != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean assetDirExists(String asset) {
+        try {
+            String[] list = getAssets().list(asset);
+            return list != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private WebResourceResponse jsonResponse(JSONObject out, int status) {
+        byte[] body = out.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        return new WebResourceResponse("application/json", "UTF-8", status,
+                status == 200 ? "OK" : "Error", commonHeaders(), new ByteArrayInputStream(body));
+    }
+
     /** 资源优先级：可写覆盖层 > 激活资源包 > APK 内置。 */
     private String readWebText(String name) {
         try {
@@ -701,11 +952,8 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
 
     private String readAssetText(String path) {
         try (InputStream in = getAssets().open(path)) {
-            java.io.ByteArrayOutputStream os = new java.io.ByteArrayOutputStream();
-            byte[] b = new byte[32 * 1024];
-            int n;
-            while ((n = in.read(b)) > 0) os.write(b, 0, n);
-            return os.toString("UTF-8");
+            byte[] data = decryptIfNeeded(readAllBytes(in));
+            return new String(data, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
             return null;
         }
@@ -714,11 +962,8 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
     private String readFileText(File f) {
         if (f == null || !f.isFile()) return null;
         try (InputStream in = new FileInputStream(f)) {
-            java.io.ByteArrayOutputStream os = new java.io.ByteArrayOutputStream();
-            byte[] b = new byte[32 * 1024];
-            int n;
-            while ((n = in.read(b)) > 0) os.write(b, 0, n);
-            return os.toString("UTF-8");
+            byte[] data = decryptIfNeeded(readAllBytes(in));
+            return new String(data, java.nio.charset.StandardCharsets.UTF_8);
         } catch (Exception e) {
             return null;
         }
@@ -747,14 +992,71 @@ public class MainActivity extends Activity implements UpdateManager.Listener {
     }
 
     private WebResourceResponse fileResponse(File f, String name) throws IOException {
-        InputStream in = new FileInputStream(f);
-        return streamResponse(in, name);
+        if (isEncryptedName(name)) {
+            try (InputStream in = new FileInputStream(f)) {
+                return bytesResponse(decryptIfNeeded(readAllBytes(in)), name);
+            }
+        }
+        return streamResponse(new FileInputStream(f), name);
     }
 
     private WebResourceResponse streamResponse(InputStream in, String name) {
+        if (isEncryptedName(name)) {
+            try {
+                return bytesResponse(decryptIfNeeded(readAllBytes(in)), name);
+            } catch (IOException ignored) {
+                return new WebResourceResponse("text/plain", "UTF-8", 500, "Read Error",
+                        commonHeaders(), new ByteArrayInputStream(new byte[0]));
+            } finally {
+                try { in.close(); } catch (IOException ignored) {}
+            }
+        }
         String mime = mimeOf(name);
         Map<String, String> h = commonHeaders();
         return new WebResourceResponse(mime, isText(mime) ? "UTF-8" : null, 200, "OK", h, in);
+    }
+
+    private WebResourceResponse bytesResponse(byte[] data, String name) {
+        String mime = mimeOf(name);
+        return new WebResourceResponse(mime, isText(mime) ? "UTF-8" : null, 200, "OK",
+                commonHeaders(), new ByteArrayInputStream(data));
+    }
+
+    private boolean isEncryptedName(String name) {
+        if (name == null) return false;
+        String n = name.toLowerCase(Locale.US);
+        int q = n.indexOf('?');
+        if (q >= 0) n = n.substring(0, q);
+        return n.endsWith(".js") || n.endsWith(".mjs") || n.endsWith(".cjs")
+                || n.endsWith(".html") || n.endsWith(".htm") || n.endsWith(".css")
+                || n.endsWith(".json") || n.endsWith(".map") || n.endsWith(".ts")
+                || n.endsWith(".vue");
+    }
+
+    private byte[] readAllBytes(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream os = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[32 * 1024];
+        int n;
+        while ((n = in.read(b)) > 0) os.write(b, 0, n);
+        return os.toByteArray();
+    }
+
+    /** NMF1 + 12B IV + AES-GCM；没有魔数时按明文返回，兼容旧覆盖层/旧资源。 */
+    private byte[] decryptIfNeeded(byte[] data) {
+        if (data == null || data.length < 4 + 12 + 16) return data;
+        for (int i = 0; i < 4; i++) {
+            if (data[i] != ENC_MAGIC[i]) return data;
+        }
+        try {
+            byte[] iv = Arrays.copyOfRange(data, 4, 16);
+            byte[] body = Arrays.copyOfRange(data, 16, data.length);
+            Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(Cipher.DECRYPT_MODE, new SecretKeySpec(ENC_KEY, "AES"),
+                    new GCMParameterSpec(128, iv));
+            return c.doFinal(body);
+        } catch (Exception e) {
+            return data;
+        }
     }
 
     private boolean isText(String mime) {
