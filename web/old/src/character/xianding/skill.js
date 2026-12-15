@@ -17598,7 +17598,7 @@ const skills = {
     			.chooseToDiscard(num, true, `弃置${get.cnNumber(num)}张点数不同的牌`, "he")
     			.set("filterCard", card => {
     				const player = get.player();
-    				return !ui.selected.cards?.some(cardx => get.number(cardx, player) == get.number(card, player));
+    				return !(ui.selected.cards && ui.selected.cards.some(cardx => get.number(cardx, player) == get.number(card, player)));
     			})
     			.set("complexCard", true);
     	}

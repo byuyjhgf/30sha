@@ -62,9 +62,10 @@
 - 管理员控制链路补充布尔指令序列化、发送/执行诊断、房主身份字段和建房标记，便于区分客机、房主、观战和中继会话状态。
 - 单机单挑在残留 `game.online=true` 时不再直接走联机广播初始化；候选武将池缺失时按当前模式重建，避免 `chooseCharacter` 读取 `undefined.randomRemove`。
 - 联机管理员点将区分房主本地选将与远程等待：房主本人优先走原版选将确定流程，仅对 `torespond` 中的远程玩家执行 `unwait`；选将步骤未就绪时短时重试，并阻止非武将事件误提交。
+- 热修 15 修复旧 Android WebView（约 Chrome 66–83）运行 legacy2/single-legacy 时的 `Animation.persist is not a function`：两端在模块加载前引入 ES5 兼容层 `__legacy_compat.js`，补齐 `persist/commitStyles`、`Promise.withResolvers/allSettled/any`、数组/字符串/对象新方法、`structuredClone`、`Node.replaceChildren` 等缺失 API；并将 collab、xianding 武将包中 3 处可选链 `?.` 降级为 ES5 等价写法（含 `src` 源副本）。
 
 ## 说明
 
 - 本仓库不包含 APK 成品、签名密钥、服务器密码、玩家数据、第三方扩展资源或图片/音频/字体资源。
 - 上游无名杀代码仍受 GPL-3.0 约束；本仓库按 GPL-3.0 提供对应源码。
-- v21 热修 3–14 已完成静态文件、云端清单和哈希一致性校验；其中热修 14 的联机管理员点将已由真机验收。多人重连、踢人、AI 开局、非房主管理员中继和单挑兜底仍需按实际设备继续回归。
+- v21 热修 3–15 已完成静态文件、云端清单和哈希一致性校验；热修 9–14 联机功能与热修 15 旧内核动画兼容均已由真机验收。其余暂缓项（弱网白屏/高延迟根因、房主超时解散与会话宽限）按实际排期另行处理。

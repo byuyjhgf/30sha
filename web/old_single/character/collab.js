@@ -2915,7 +2915,7 @@ ${symbols[suit] || ""}`;
     					confirm(bool) {
     						const event = get.event();
     						const { dialog, result } = event;
-    						if (bool && result.buttons?.length) {
+    						if (bool && result.buttons && result.buttons.length) {
     							const button = result.buttons[0];
     							const [cost, rarity, id, buttonx] = button.link;
     							dialog.buttons.remove(button);
@@ -2930,7 +2930,7 @@ ${symbols[suit] || ""}`;
     				},
     			})
     			.forResult();
-    		if (result.bool && result.links?.length) {
+    		if (result.bool && result.links && result.links.length) {
     			const { links } = result;
     			const [cost, rarity, id] = result.links[0];
     			if (!isFirst) {
